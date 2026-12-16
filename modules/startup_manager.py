@@ -7,8 +7,8 @@
 
 禁用机制（可逆）：
     注册表项 -> 从 Run 键删除，同时把原文写入工具箱自己的备份键
-               HKCU\\Software\\WinToolbox\\DisabledStartup（HKLM 项写入 HKLM 同名路径）
-    启动文件夹文件 -> 移动到 %LOCALAPPDATA%\\WinToolbox\\DisabledStartup\\
+               HKCU\\Software\\WildCodeToolbox\\DisabledStartup（HKLM 项写入 HKLM 同名路径）
+    启动文件夹文件 -> 移动到 %LOCALAPPDATA%\\WildCodeToolbox\\DisabledStartup\\
     再次启用时原样还原。
 """
 
@@ -17,9 +17,9 @@ import os
 import shutil
 import winreg
 
-DISABLED_SUBKEY = r"SOFTWARE\WinToolbox\DisabledStartup"
+DISABLED_SUBKEY = r"SOFTWARE\WildCodeToolbox\DisabledStartup"
 BACKUP_DIR = os.path.join(
-    os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "WinToolbox", "DisabledStartup"
+    os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "WildCodeToolbox", "DisabledStartup"
 )
 
 RUN_KEYS = [

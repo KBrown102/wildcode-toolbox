@@ -636,7 +636,7 @@ class ShelfTray:
                 self._Menu.SEPARATOR,
                 self._MenuItem("退出项目便签", self._dispatch("exit")),
             )
-            self.icon = self._pystray.Icon("WinToolboxShelf", self._build_image(), "项目便签", menu)
+            self.icon = self._pystray.Icon("WildCodeToolboxShelf", self._build_image(), "项目便签", menu)
             self.icon.run_detached()
             return True
         except Exception:  # noqa: BLE001
@@ -918,7 +918,7 @@ class ShelfManager:
             window._build_cards()
 
     def exit(self):
-        """托盘「退出项目便签」：停掉整个便签组件（不退出 WinToolbox 主程序）。"""
+        """托盘「退出项目便签」：停掉整个便签组件（不退出 WildCodeToolbox 主程序）。"""
         self.stop()
 
     # ------------------------------------------------------------ 磁吸 / 对齐

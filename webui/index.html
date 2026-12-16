@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>WildCode 系统优化工具</title>
+<title>WildCode 工具箱</title>
 <link rel="stylesheet" href="assets/app.css">
 <script>
 /* 页面脚本报错先记到后端日志，免得白屏说不清原因 */
@@ -45,8 +45,8 @@ window.addEventListener('error', function (event) {
         </svg>
       </div>
       <div class="brand-text">
-        <div class="title">WildCode 系统优化工具</div>
-        <div class="ver">v3.0 · WebView2</div>
+        <div class="title">WildCode 工具箱</div>
+        <div class="ver">v3.5 · WebView2</div>
       </div>
     </div>
 
@@ -145,43 +145,55 @@ window.addEventListener('error', function (event) {
         <span class="count" id="disk-count">—</span>
       </div>
       <div class="page-body">
-        <div class="row-actions">
-          <button class="btn" id="disk-scan">重新扫描</button>
-          <button class="btn ghost" id="disk-all">全选</button>
-          <button class="btn ghost" id="disk-none">全不选</button>
-          <button class="btn danger" id="disk-clean">清理选中项</button>
+        <div id="disk-view-list">
+          <div class="row-actions">
+            <button class="btn" id="disk-scan">重新扫描</button>
+            <button class="btn ghost" id="disk-all">全选</button>
+            <button class="btn ghost" id="disk-none">全不选</button>
+            <button class="btn danger" id="disk-clean">清理选中项</button>
+          </div>
+          <div class="scan-bar" id="disk-scanbar" hidden>
+            <div class="scan-track"><div class="scan-fill" id="disk-fill"></div></div>
+            <div class="scan-text" id="disk-scantext">正在扫描 …</div>
+          </div>
+          <div class="panel" style="flex:1 1 0;min-height:0;padding:0;overflow:hidden">
+            <div class="table-wrap" id="disk-table" style="height:100%"></div>
+          </div>
+          <div class="panel" style="flex:0 0 auto">
+            <h3>运行日志</h3>
+            <div class="log" id="disk-log" style="height:104px;flex:none"></div>
+          </div>
         </div>
-        <div class="scan-bar" id="disk-scanbar" hidden>
-          <div class="scan-track"><div class="scan-fill" id="disk-fill"></div></div>
-          <div class="scan-text" id="disk-scantext">正在扫描 …</div>
-        </div>
-        <div class="panel" style="flex:1 1 0;min-height:0;padding:0;overflow:hidden">
-          <div class="table-wrap" id="disk-table" style="height:100%"></div>
-        </div>
-        <div class="panel" style="flex:0 0 auto">
-          <h3>运行日志</h3>
-          <div class="log" id="disk-log" style="height:104px;flex:none"></div>
-        </div>
-      </div>
-      <div class="ovl" id="disk-overlay" hidden>
-        <div class="ovl-box">
+        <div id="disk-view-flow" hidden>
           <div id="disk-run">
-            <h2 id="disk-run-title">正在清理，请稍候…</h2>
-            <div class="bigbar"><i id="disk-run-fill"></i></div>
-            <p class="ovl-sub" id="disk-run-sub">正在清理…</p>
-            <div class="ovl-list" id="disk-run-list"></div>
-            <div class="ovl-foot">
-              <button class="btn ghost" id="disk-run-cancel">取消</button>
+            <div class="hero">
+              <div class="hero-ball run" id="disk-run-ball"><span class="spin"></span></div>
+              <div class="hero-text">
+                <h2 id="disk-run-title">正在清理，请稍候…</h2>
+                <p class="ovl-sub" id="disk-run-sub">正在清理…</p>
+              </div>
+              <div class="hero-actions">
+                <button class="btn ghost" id="disk-run-cancel">取消</button>
+              </div>
             </div>
+            <div class="bigbar"><i id="disk-run-fill"></i></div>
+            <div class="ovl-list" id="disk-run-list"></div>
           </div>
           <div id="disk-done" hidden>
-            <h2 id="disk-done-title">清理完成</h2>
-            <p class="ovl-sub" id="disk-done-sub">—</p>
+            <div class="hero">
+              <div class="hero-ball ok" id="disk-done-ball">
+                <svg viewBox="0 0 24 24" fill="none" stroke="#06120d" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg>
+              </div>
+              <div class="hero-text">
+                <h2 id="disk-done-title">清理完成</h2>
+                <p class="ovl-sub" id="disk-done-sub">—</p>
+              </div>
+              <div class="hero-actions">
+                <button class="btn primary" id="disk-done-ok">完成</button>
+              </div>
+            </div>
             <div class="ovl-cards" id="disk-done-cards"></div>
             <p class="ovl-sub" id="disk-done-note"></p>
-            <div class="ovl-foot">
-              <button class="btn primary" id="disk-done-ok">完成</button>
-            </div>
           </div>
         </div>
       </div>

@@ -85,7 +85,7 @@ def main():
         with open(HOSTS, "w", encoding="utf-8", newline="\r\n") as handle:
             handle.write(original)
         net_accel.flush_dns()
-        print("收尾 hosts 残留 =", "WinToolbox" in net_accel.read_hosts())
+        print("收尾 hosts 残留 =", "WildCodeToolbox" in net_accel.read_hosts())
         code = 0
     finally:
         if proc is not None and proc.poll() is None:

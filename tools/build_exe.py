@@ -9,8 +9,8 @@
 为什么要 onedir：单文件包每次启动都解压到 %TEMP%\\_MEIxxxx，清理软件扫垃圾时会把正在用的
 目录一起删；目录版没有这个临时目录，安装包就用它做原料。
 
-v3.4.1 起 exe 名从 WinToolbox 改成 WildCodeToolbox（产品名早就是「WildCode 系统优化工具」，
-只留文件名没改）。Inno 的 AppId 没动，老安装升级时认得是同一个应用。
+v3.4.1 起 exe 名从 WinToolbox 改成 WildCodeToolbox。本版产品名改为「WildCode 工具箱」；
+Inno 的 AppId 本版换了新 GUID，本机旧版需先卸载再覆盖装。
 
 plugins/ 是数据打包，插件里的 import 静态分析扫不到，所以 modules/、gui/ 下所有模块都
 显式补 --hidden-import（v2.8.1 就栽在这上面：modules.space_monitor 没进包）。

@@ -74,7 +74,7 @@ finally:
         handle.write(ORIGINAL_HOSTS)
     net_accel.flush_dns()
     print("hosts 已还原，管理员块残留 =",
-          "WinToolbox" in open(HOSTS, encoding="utf-8", errors="replace").read())
+          "WildCodeToolbox" in open(HOSTS, encoding="utf-8", errors="replace").read())
     root.destroy()
 
 raise SystemExit(code)

@@ -1,4 +1,4 @@
-# Windows 系统优化工具箱 —— 第三方依赖
+# WildCode 工具箱 —— 第三方依赖
 # 安装方式：pip install -r requirements.txt
 #
 # 说明：

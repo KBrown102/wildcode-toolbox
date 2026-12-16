@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""WinToolbox 自检脚本：不打开 GUI，直接验证六个功能模块的核心能力。
+"""WildCodeToolbox 自检脚本：不打开 GUI，直接验证六个功能模块的核心能力。
 
 用法:
     python selftest.py
@@ -87,7 +87,7 @@ def test_startup():
 
 
 def test_shredder():
-    handle, path = tempfile.mkstemp(prefix="wintoolbox_selftest_", suffix=".bin")
+    handle, path = tempfile.mkstemp(prefix="wildcodetoolbox_selftest_", suffix=".bin")
     os.close(handle)
     with open(path, "wb") as fp:
         fp.write(os.urandom(256 * 1024))
@@ -98,7 +98,7 @@ def test_shredder():
 
 
 def test_unlock_api():
-    handle, path = tempfile.mkstemp(prefix="wintoolbox_lock_", suffix=".bin")
+    handle, path = tempfile.mkstemp(prefix="wildcodetoolbox_lock_", suffix=".bin")
     os.close(handle)
     try:
         lockers = file_shredder.get_file_lockers([path])
@@ -150,7 +150,7 @@ def test_fastgithub_detect():
 
 def main():
     print("=" * 60)
-    print("WinToolbox 自检开始（管理员权限：%s）" % ("是" if common.is_admin() else "否"))
+    print("WildCodeToolbox 自检开始（管理员权限：%s）" % ("是" if common.is_admin() else "否"))
     print("=" * 60)
     check("common 工具函数", test_common)
     check("内存清理模块", test_memory)

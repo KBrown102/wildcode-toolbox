@@ -2,7 +2,7 @@
 """更新模块自检：版本比较、资产挑选、拉取解析、下载校验、自动检查节奏、配置落盘。
 
 用本地 http 服务模拟 GitHub API 与安装包下载，不依赖网络。
-跑完会把 %APPDATA%\\WinToolbox\\config.json 恢复原样。
+跑完会把 %APPDATA%\\WildCodeToolbox\\config.json 恢复原样。
 """
 
 import hashlib

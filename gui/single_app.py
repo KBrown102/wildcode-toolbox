@@ -46,7 +46,7 @@ class SingleApp:
         self._after_jobs = []
 
         width, height = SIZES.get(plugin.detail, SIZES["generic"])
-        root.title("%s · WildCode 系统优化工具" % plugin.name)
+        root.title("%s · WildCode 工具箱" % plugin.name)
         root.geometry("%dx%d" % (width, height))
         root.minsize(min(width, 520), min(height, 380))
 
@@ -107,7 +107,7 @@ class SingleApp:
             bg=C.HEADER, fg=C.TEXT, font=theme.font(11, True),
         ).pack(side="left", padx=theme.px(10))
         tk.Label(
-            self.header, text="独立组件 · WildCode 系统优化工具",
+            self.header, text="独立组件 · WildCode 工具箱",
             bg=C.HEADER, fg=C.TEXT_MUTED, font=theme.font(8),
         ).pack(side="left")
         self.controls = WindowControls(
@@ -300,7 +300,7 @@ def run(plugin_id):
 
     from modules.single_instance import SingleInstance
 
-    instance = SingleInstance(app_id="WinToolbox.App.%s" % plugin.id)
+    instance = SingleInstance(app_id="WildCodeToolbox.App.%s" % plugin.id)
     if not instance.acquire(timeout=3.0):
         if not instance.notify_existing():
             root = tk.Tk()

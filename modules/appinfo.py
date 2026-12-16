@@ -6,14 +6,14 @@
 两者要一起改（tools/bump_version.py 会同时改）。
 """
 
-APP_TITLE = "WildCode 系统优化工具"
-__version__ = "3.4.1.0"
+APP_TITLE = "WildCode 工具箱"
+__version__ = "3.5.0.0"
 APP_VERSION = "v%s" % ".".join(__version__.split(".")[:2])  # v2.9
-APP_ID = "WinToolbox"
+APP_ID = "WildCodeToolbox"
 PUBLISHER = "WildCode"
 APP_URL = "https://github.com/"
 # 内置更新源，界面上不再让人填；换仓库只改这一行
-DEFAULT_UPDATE_REPO = "KBrown102/WinToolbox"
+DEFAULT_UPDATE_REPO = "KBrown102/wildcode-toolbox"
 UPDATE_URL = "https://github.com/%s/releases"
 
 

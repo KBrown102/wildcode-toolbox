@@ -18,7 +18,7 @@ def build(page):
 
     ttk.Label(
         host,
-        text="选中文件或文件夹 → 右键「用 WinToolbox 粉碎」→ 弹出粉碎窗口。",
+        text="选中文件或文件夹 → 右键「用 WildCode 粉碎」→ 弹出粉碎窗口。",
         font=("Microsoft YaHei UI", 10, "bold"),
     ).pack(anchor="w")
 

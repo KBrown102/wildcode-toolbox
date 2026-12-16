@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""项目扫描：把 desk-shelf 的扫描逻辑移植进 WildCode 系统优化工具（多目录支持）。
+"""项目扫描：把 desk-shelf 的扫描逻辑移植进 WildCode 工具箱（多目录支持）。
 
 对每个根目录，把它的直接子文件夹当"项目"扫描：统计文件数/大小/修改时间/
 扩展名，检测 readme/git/license/tests/pkg/ci/assets/lockfile 标志，

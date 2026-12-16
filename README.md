@@ -1,9 +1,11 @@
-# Windows 系统优化工具箱 (WinToolbox)
+# WildCode 工具箱 (WildCodeToolbox)
 
-一个 **Python 3 内核 + WebView2 界面** 的 Windows 系统优化工具，功能对标「腾讯电脑管家」的核心子集：
+一个 **Python 3 内核 + WebView2 界面** 的 Windows 工具箱，功能对标「腾讯电脑管家」的核心子集：
 内存清理、磁盘垃圾清理、进程管理、应用卸载、文件解锁与安全粉碎、开机启动项管理；
 并内置 **后台低空间预警**、**项目便签（笺签 · 项目架）**、**GitHub 加速**、**Steam 商城加速** 四个常驻组件，
 外加 **文件粉碎**（走资源管理器右键，不占导航位）。
+
+> **改名说明（v3.5.0.0）**：本版由「WildCode 系统优化工具」更名为「WildCode 工具箱」（英文 WildCode Toolbox）。功能早已超出系统优化范围，图标也是工具箱造型，名称与图形对齐；仓库同步更名为 `KBrown102/wildcode-toolbox`。下文早期段落里的 `WinToolbox.exe`、`%APPDATA%\WinToolbox`、旧产品名属于历史记录，保留未改；当前版本可执行文件名为 `WildCodeToolbox.exe`，数据目录 `%APPDATA%\WildCodeToolbox`。
 
 > **当前版本 v3.1.0.0**：界面外壳从 tkinter 换成 pywebview + WebView2（见 8.12），项目位于 `E:\WorkSpeace\WorkSpeace_Marvis\WinToolbox`。
 > - v2.0：深色**玻璃拟态（毛玻璃 + 圆角卡片）**界面、导航与程序图标全面接入真实 .ico 图标、

@@ -1,4 +1,4 @@
-﻿/* WinToolbox WebView2 外壳 —— 玻璃面板、无描边、照片垫底 */
+﻿/* WildCodeToolbox WebView2 外壳 —— 玻璃面板、无描边、照片垫底 */
 
 :root {
   --ink: #eff3f4;
@@ -560,32 +560,49 @@ input[type="range"] { accent-color: var(--accent); }
 .scan-bar.done .scan-fill { background: #7cc49a; }
 .scan-text { font-size: 11.5px; color: var(--ink-3); white-space: nowrap; }
 
-/* 清理过程与结果：盖住整页，照着管理软件"正在优化"那一屏的层次做 */
-.ovl {
-  position: fixed;
-  inset: 0;
-  z-index: 72;
+/* 清理清单 / 清理过程与结果：主窗口内切换视图，不弹遮罩新窗口 */
+#disk-view-list, #disk-view-flow {
+  flex: 1 1 0;
+  min-height: 0;
   display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(6, 8, 10, .66);
-  backdrop-filter: blur(9px);
+  flex-direction: column;
+  gap: 12px;
 }
-.ovl-box {
-  width: min(700px, 92%);
-  max-height: 88%;
-  overflow: auto;
-  padding: 26px 28px 20px;
-  border-radius: 18px;
-  background: rgba(15, 19, 23, .94);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08), 0 26px 60px rgba(0, 0, 0, .5);
+#disk-view-flow > div {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
-.ovl-box h2 { margin: 0 0 14px; font-size: 19px; font-weight: 600; }
 .ovl-sub { margin: 9px 0 0; font-size: 12px; color: var(--ink-3); }
+
+/* 英雄头：状态球 + 标题块 + 右侧操作按钮 */
+.hero { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; }
+.hero-ball {
+  width: 56px; height: 56px; flex: none;
+  border-radius: 50%;
+  display: grid; place-items: center;
+}
+.hero-ball.run {
+  background: radial-gradient(circle at 32% 28%, rgba(104, 160, 137, .34), rgba(104, 160, 137, .10));
+  box-shadow: inset 0 0 0 1px rgba(104, 160, 137, .42);
+}
+.hero-ball.run .spin { width: 20px; height: 20px; border-width: 2px; margin: 0; }
+.hero-ball.ok { background: #7cc49a; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25); }
+.hero-ball.warn { background: #d9a441; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25); }
+.hero-ball svg { width: 26px; height: 26px; }
+.hero-text { flex: 1; min-width: 0; }
+.hero-text h2 { margin: 0 0 5px; }
+.hero-actions { flex: none; display: flex; gap: 10px; }
+/* 关键数字强调：项数、释放量 */
+.num-hl { font-style: normal; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
+.hero-ball.warn ~ .hero-text .num-hl,
+h2 .num-hl.warn { color: #e6c07a; }
 .bigbar { height: 7px; border-radius: 5px; background: rgba(255, 255, 255, .10); overflow: hidden; }
 .bigbar i { display: block; height: 100%; width: 0; border-radius: 5px; background: var(--accent); transition: width .2s linear; }
 .bigbar.done i { background: #7cc49a; }
-.ovl-list { margin-top: 16px; display: flex; flex-direction: column; }
+.ovl-list { flex: 1 1 0; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
 .ovl-item {
   display: flex;
   align-items: center;
@@ -608,7 +625,24 @@ input[type="range"] { accent-color: var(--accent); }
 .ovl-card .t { display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--ink-2); }
 .ovl-card .v { margin-top: 7px; font-size: 17px; font-weight: 600; }
 .ovl-card .u { margin-top: 3px; font-size: 11.5px; color: var(--ink-3); }
-.ovl-foot { margin-top: 22px; display: flex; justify-content: flex-end; gap: 10px; }
+/* 过程项按类别分组，组头可折叠 */
+.ovl-group { margin-top: 4px; }
+.ovl-ghead {
+  display: flex; align-items: center; gap: 9px;
+  padding: 8px 4px; border-radius: 10px;
+  cursor: pointer;
+  font-size: 13px; font-weight: 600; color: var(--ink-2);
+}
+.ovl-ghead:hover { background: rgba(255, 255, 255, .06); }
+.ovl-ghead .gmeta { margin-left: auto; font-size: 11.5px; font-weight: 400; color: var(--ink-3); }
+.ovl-ghead .garrow { color: var(--ink-3); transition: transform .15s ease; }
+.ovl-group.folded .garrow { transform: rotate(-90deg); }
+.ovl-items { display: flex; flex-direction: column; padding-left: 14px; }
+.ovl-group.folded .ovl-items { display: none; }
+.ovl-ghead.busy .gname { color: var(--accent); }
+.ovl-ghead.ok .gname { color: #87c8a3; }
+.ovl-ghead.warn .gname { color: #e0b062; }
+.ovl-ghead.bad .gname { color: #c9685f; }
 
 /* 状态点与转圈：橙=有得清，绿=干净，红=读不了 */
 .dot {

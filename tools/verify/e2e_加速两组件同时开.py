@@ -110,7 +110,7 @@ finally:
         handle.write(ORIGINAL)
     net_accel.flush_dns()
     print("停止后端口 =", net_accel.relay_hub().relay_count(),
-          "hosts 残留 =", "WinToolbox" in net_accel.read_hosts())
+          "hosts 残留 =", "WildCodeToolbox" in net_accel.read_hosts())
     root.destroy()
 
 raise SystemExit(code)

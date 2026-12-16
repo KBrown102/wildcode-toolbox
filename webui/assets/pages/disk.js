@@ -271,9 +271,57 @@
   let cleanTimer = null;
 
   function showOverlay(run) {
-    $('#disk-overlay').hidden = false;
+    $('#disk-view-list').hidden = true;
+    $('#disk-view-flow').hidden = false;
     $('#disk-run').hidden = !run;
     $('#disk-done').hidden = run;
+  }
+
+  function hideOverlay() {
+    $('#disk-view-flow').hidden = true;
+    $('#disk-view-list').hidden = false;
+  }
+
+  function groupItems(items) {
+    const map = new Map();
+    items.forEach(item => {
+      const key = item.category || '临时文件';
+      if (!map.has(key)) map.set(key, []);
+      map.get(key).push(item);
+    });
+    return [...map.keys()].sort((a, b) => {
+      const ia = CATEGORIES.indexOf(a), ib = CATEGORIES.indexOf(b);
+      return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+    }).map(key => ({ key, rows: map.get(key) }));
+  }
+
+  function groupState(rows) {
+    if (rows.some(r => r.status === 'error')) return 'bad';
+    if (rows.some(r => r.status === 'cleaning')) return 'busy';
+    if (rows.some(r => r.status === 'cancel')) return 'warn';
+    if (rows.every(r => r.status === 'done')) return 'ok';
+    return 'busy';
+  }
+
+  function itemRow(item) {
+    let icon = '<span class="dot"></span>';
+    let tail = '排队中';
+    if (item.status === 'cleaning') {
+      icon = '<span class="spin"></span>';
+      tail = item.total ? `${item.done}/${item.total} 个文件` : '正在统计 …';
+    } else if (item.status === 'done') {
+      icon = '<span class="dot ok"></span>';
+      tail = `删除 ${item.deleted} 个 · 释放 ${fmtBytes(item.freed || 0)}` +
+        (item.failed ? ` · 跳过 ${item.failed}` : '');
+    } else if (item.status === 'cancel') {
+      icon = '<span class="dot warn"></span>';
+      tail = `已取消（删了 ${item.deleted} 个）`;
+    } else if (item.status === 'error') {
+      icon = '<span class="dot bad"></span>';
+      tail = '读不了：' + (item.error || '');
+    }
+    return `<div class="ovl-item">${icon}<span class="nm">${esc(item.name)}</span>
+      <span class="tail">${esc(tail)}</span></div>`;
   }
 
   function paintRun(state) {
@@ -284,34 +332,42 @@
     $('#disk-run-fill').style.width = Math.min(100, ratio) + '%';
     $('#disk-run-sub').textContent =
       `已清理 ${state.done}/${state.total} 项 · ${done} 个文件 · 释放 ${fmtBytes(state.freed || 0)} · ${state.elapsed || 0}s`;
-    $('#disk-run-list').innerHTML = (state.items || []).map(item => {
-      let icon = '<span class="dot"></span>';
-      let tail = '排队中';
-      if (item.status === 'cleaning') {
-        icon = '<span class="spin"></span>';
-        tail = item.total ? `${item.done}/${item.total} 个文件` : '正在统计 …';
-      } else if (item.status === 'done') {
-        icon = '<span class="dot ok"></span>';
-        tail = `删除 ${item.deleted} 个 · 释放 ${fmtBytes(item.freed || 0)}` +
-          (item.failed ? ` · 跳过 ${item.failed}` : '');
-      } else if (item.status === 'cancel') {
-        icon = '<span class="dot warn"></span>';
-        tail = `已取消（删了 ${item.deleted} 个）`;
-      } else if (item.status === 'error') {
-        icon = '<span class="dot bad"></span>';
-        tail = '读不了：' + (item.error || '');
-      }
-      return `<div class="ovl-item">${icon}<span class="nm">${esc(item.name)}</span>
-        <span class="tail">${esc(tail)}</span></div>`;
+    const groups = groupItems(state.items || []);
+    $('#disk-run-list').innerHTML = groups.map(group => {
+      const cls = groupState(group.rows);
+      const freed = group.rows.reduce((sum, r) => sum + (r.freed || 0), 0);
+      const scanned = group.rows.filter(r =>
+        r.status === 'done' || r.status === 'cancel' || r.status === 'error').length;
+      let meta;
+      if (cls === 'busy') meta = `已扫 ${scanned}/${group.rows.length} 项 · 释放 ${fmtBytes(freed)}`;
+      else if (cls === 'ok') meta = `已完成 · 释放 ${fmtBytes(freed)}`;
+      else if (cls === 'warn') meta = `中断 ${group.rows.length} 项 · 释放 ${fmtBytes(freed)}`;
+      else meta = '有失败项';
+      const rows = group.rows.map(itemRow).join('');
+      return `<div class="ovl-group">
+        <div class="ovl-ghead ${cls}">
+          <span class="garrow">▾</span>
+          <span class="gname">${esc(group.key)}</span>
+          <span class="gmeta">${meta}</span>
+        </div>
+        <div class="ovl-items">${rows}</div>
+      </div>`;
     }).join('');
   }
 
   function paintDone(state) {
     showOverlay(false);
     const okItems = (state.items || []).filter(item => item.status === 'done' && item.deleted > 0);
-    $('#disk-done-title').textContent = state.cancelled
-      ? `已取消，删掉 ${state.deleted} 个文件`
-      : `完成 ${okItems.length} 项清理，释放 ${fmtBytes(state.freed || 0)}`;
+
+    const ball = $('#disk-done-ball');
+    const checkSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="#06120d" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg>';
+    const warnSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="#241a05" stroke-width="3" stroke-linecap="round"><path d="M12 6v7"/><circle cx="12" cy="17" r="1.4" fill="#241a05" stroke="none"/></svg>';
+    ball.className = state.cancelled ? 'hero-ball warn' : 'hero-ball ok';
+    ball.innerHTML = state.cancelled ? warnSvg : checkSvg;
+
+    $('#disk-done-title').innerHTML = state.cancelled
+      ? `已取消，删掉 <em class="num-hl warn">${state.deleted}</em> 个文件`
+      : `完成 <em class="num-hl">${okItems.length}</em> 项清理，释放 <em class="num-hl">${fmtBytes(state.freed || 0)}</em>`;
     $('#disk-done-sub').textContent = state.cancelled
       ? `已处理 ${state.filesDone || 0} / 共 ${state.filesTotal || 0} 个文件 · 用时 ${state.elapsed || 0} 秒`
       : `共处理 ${(state.deleted || 0) + (state.failed || 0)} 个文件 · 跳过 ${state.failed || 0} 个 · 用时 ${state.elapsed || 0} 秒`;
@@ -335,13 +391,13 @@
         const parts = [];
         if (cell.clean) parts.push(`清理 ${cell.clean} 项`);
         if (cell.cancel) parts.push(`中断 ${cell.cancel} 项`);
-        parts.push(`释放 ${fmtBytes(cell.freed)}`);
+        parts.push(`释放 <em class="num-hl">${fmtBytes(cell.freed)}</em>`);
         if (cell.skipped) parts.push(`跳过 ${cell.skipped}`);
         return `
       <div class="ovl-card">
         <div class="t"><span class="dot ${cell.files ? 'warn' : 'ok'}"></span>${esc(name)}</div>
         <div class="v">${cell.files} 个文件</div>
-        <div class="u">${esc(parts.join(' · '))}</div>
+        <div class="u">${parts.join(' · ')}</div>
       </div>`;
       }).join('');
     $('#disk-done-note').textContent = state.cancelled
@@ -418,6 +474,11 @@
 
   function mount() {
     $('#disk-scan').addEventListener('click', () => { startScan(); });
+    $('#disk-run-list').addEventListener('click', event => {
+      const head = event.target.closest('.ovl-ghead');
+      if (!head) return;
+      head.closest('.ovl-group').classList.toggle('folded');
+    });
     $('#disk-clean').addEventListener('click', clean);
     $('#disk-run-cancel').addEventListener('click', async () => {
       $('#disk-run-cancel').disabled = true;
@@ -425,7 +486,7 @@
       try { await rpc('disk_clean_cancel'); } catch (_) {}
     });
     $('#disk-done-ok').addEventListener('click', () => {
-      $('#disk-overlay').hidden = true;
+      hideOverlay();
       rows.forEach(row => { row.checked = false; row.touched = false; });
       startScan();
     });

@@ -1,4 +1,4 @@
-/* WildCode 系统优化工具 外壳 —— 页面骨架（窗口按钮、导航、弹窗、RPC）
+/* WildCode 工具箱 外壳 —— 页面骨架（窗口按钮、导航、弹窗、RPC）
  *
  * 各页实现挂在 window.PAGES 上，文件在 assets/pages/ 下，按需加载。
  * 前后端走本地 HTTP RPC（POST /rpc/<方法名>，参数为 JSON 数组）。

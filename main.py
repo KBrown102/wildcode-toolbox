@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Windows 系统优化工具箱 —— 程序入口。
+"""WildCode 工具箱 —— 程序入口。
 
 运行方式:
     python main.py                 主界面（WebView2 外壳，七个页面）
@@ -16,7 +16,7 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
 
-WINDOW_TITLE = "WildCode 系统优化工具"  # 与 modules/appinfo.py 的 APP_TITLE 保持一致
+WINDOW_TITLE = "WildCode 工具箱"  # 与 modules/appinfo.py 的 APP_TITLE 保持一致
 
 # windowed 冻结模式下 sys.stdout / sys.stderr 为 None，
 # 先做流守卫并把异常写入 exe 同目录日志，方便无控制台排查。

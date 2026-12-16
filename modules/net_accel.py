@@ -52,8 +52,8 @@ def hosts_backup_path():
 # CA 证书与私钥不随缓存目录搬：根证书已经装进系统信任区，搬走后卸载/重装会对不上，
 # 固定放在配置目录下。
 CA_DIR = os.path.join(os.environ.get("APPDATA", ""), "WildCodeToolbox", "ca")
-CA_CERT_PATH = os.path.join(CA_DIR, "WinToolbox-CA.pem")
-CA_KEY_PATH = os.path.join(CA_DIR, "WinToolbox-CA.key")
+CA_CERT_PATH = os.path.join(CA_DIR, "WildCodeToolbox-CA.pem")
+CA_KEY_PATH = os.path.join(CA_DIR, "WildCodeToolbox-CA.key")
 LEAF_DIR = os.path.join(CA_DIR, "leaf")
 
 # 已知可用的 GitHub 边缘 IP 种子池（DoH 常只回单一被封锁的 Azure 边缘 IP，
@@ -499,8 +499,8 @@ def ensure_ca():
         os.makedirs(CA_DIR, exist_ok=True)
         key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
         name = x509.Name([
-            x509.NameAttribute(NameOID.COMMON_NAME, u"WinToolbox Local CA"),
-            x509.NameAttribute(NameOID.ORGANIZATION_NAME, u"WinToolbox"),
+            x509.NameAttribute(NameOID.COMMON_NAME, u"WildCodeToolbox Local CA"),
+            x509.NameAttribute(NameOID.ORGANIZATION_NAME, u"WildCodeToolbox"),
         ])
         now = datetime.now(timezone.utc)
         cert = (x509.CertificateBuilder()
@@ -611,7 +611,7 @@ def leaf_context(domain):
             now = datetime.now(timezone.utc)
             builder = (x509.CertificateBuilder()
                        .subject_name(x509.Name([x509.NameAttribute(
-                           NameOID.COMMON_NAME, u"WinToolbox-%s" % domain)]))
+                           NameOID.COMMON_NAME, u"WildCodeToolbox-%s" % domain)]))
                        .issuer_name(ca_cert.subject)
                        .public_key(key.public_key())
                        .serial_number(x509.random_serial_number())
@@ -1383,11 +1383,11 @@ class LocalRelay:
 
 # ------------------------------------------------------------ hosts 管理
 def block_start(name):
-    return "# === WinToolbox:%s 加速 ===" % name
+    return "# === WildCodeToolbox:%s 加速 ===" % name
 
 
 def block_end(name):
-    return "# === WinToolbox:%s 加速 END ===" % name
+    return "# === WildCodeToolbox:%s 加速 END ===" % name
 
 
 def read_hosts():

@@ -25,7 +25,7 @@ except Exception:  # noqa: BLE001
 class TrayIcon:
     """系统托盘图标。"""
 
-    def __init__(self, root=None, tooltip="WinToolbox", actions=None,
+    def __init__(self, root=None, tooltip="WildCodeToolbox", actions=None,
                  checkers=None, extra_menus=None, dispatcher=None):
         self.root = root
         self.tooltip = tooltip
@@ -81,7 +81,7 @@ class TrayIcon:
             items.append(Menu.SEPARATOR)
             items.append(MenuItem("退出程序", self._dispatch("exit")))
             menu = Menu(*items)
-            self.icon = pystray.Icon("WinToolbox", self._image, self.tooltip, menu)
+            self.icon = pystray.Icon("WildCodeToolbox", self._image, self.tooltip, menu)
             self.icon.run_detached()
             return True
         except Exception:  # noqa: BLE001

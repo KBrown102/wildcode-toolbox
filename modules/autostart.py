@@ -10,7 +10,7 @@ import sys
 import winreg
 
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
-VALUE_NAME = "WinToolbox"
+VALUE_NAME = "WildCodeToolbox"
 
 
 def launch_command():
