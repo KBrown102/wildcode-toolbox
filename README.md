@@ -663,11 +663,11 @@ python tools\bump_version.py 2.9.1
 更新源内置在 `modules\appinfo.py`，界面上没有填写框：
 
 ```python
-DEFAULT_UPDATE_REPO = "KBrown102/WinToolbox"      # 内置源，跟着程序版本走
+DEFAULT_UPDATE_REPO = "KBrown102/wildcode-toolbox"      # 内置源，跟着程序版本走
 UPDATE_URL = "https://github.com/%s/releases"     # 给人点的发布页
 ```
 
-更新信息在「设置 › 更新」里，那一行是只读的：「更新源 KBrown102/WinToolbox」。换仓库改 `appinfo.py` 这一处，
+更新信息在「设置 › 更新」里，那一行是只读的：「更新源 KBrown102/wildcode-toolbox」。换仓库改 `appinfo.py` 这一处，
 跟着下次发版生效，用户不用动手。
 
 `%APPDATA%\WinToolbox\config.json` 的 `update` 段还能改行为：
@@ -702,17 +702,18 @@ python tools\verify\smoke_更新检查.py   :: 44 项（本地假 API + 假安�
 python tools\verify\smoke_设置页.py     :: 17 项（调色板 / 面板 / 外观落盘 / 背景图 / 更新结果态）
 ```
 
-发布一个版本的顺序（仓库 `https://github.com/KBrown102/WinToolbox` 已建好）：
+发布一个版本的顺序（仓库 `https://github.com/KBrown102/wildcode-toolbox`）：
 
 1. `python tools\bump_version.py 2.9.1`（`appinfo.py` 与 `version_info.txt` 一起改）；
 2. 先关掉在跑的 WildCodeToolbox（不然覆盖 dist 里的 exe 报 PermissionError），再 `python tools\build_exe.py --mode both`；
 3. `python tools\build_installer.py`；
 4. `git add -A` → `git commit -m "v2.9.1.0"` → `git tag -a v2.9.1.0 -m "v2.9.1.0"` → `git push origin main --tags`；
-5. 在 Releases 里按 tag `v2.9.1.0` 发版，资产传 `dist\WildCodeToolbox-Setup-2.9.1.0.exe`（名字必须带 `Setup`），
-   便携版再传一个 `dist\WildCodeToolbox.exe`；正文写更新说明（会原样显示在弹窗里）；
+5. 在 Releases 里按 tag `v2.9.1.0` 发版：标题（name 字段）填 `WildCode 工具箱 v2.9.1.0`，别只留版本号；
+   资产传 `dist\WildCodeToolbox-Setup-2.9.1.0.exe`（名字必须带 `Setup`），便携版再传一个 `dist\WildCodeToolbox.exe`；
+   正文写更新说明（会原样显示在弹窗里）；
 6. 装一次新版，点「立即检查」确认显示「已是最新」。
 
-发版后 `https://api.github.com/repos/KBrown102/WinToolbox/releases/latest` 就是客户端实际读的地址，
+发版后 `https://api.github.com/repos/KBrown102/wildcode-toolbox/releases/latest` 就是客户端实际读的地址，
 可以直接用浏览器验证：能返回 `tag_name: v2.9.1.0` 且 `assets` 里有安装包，客户端就能查到。
 版本比较按四段数字逐段比：`v2.9.1`、`2.9.1.0`、`2.9` 都能解析，非数字段直接截断，不会因为 tag 写法不同误判。
 
