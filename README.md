@@ -1378,6 +1378,23 @@ Inno 升级只按新清单覆盖，不会主动删掉改名前留下的旧文件
 > 读 8.x 早期段落时注意：那些段落里的 `WinToolbox.exe`、`dist\WinToolbox.exe`、`%APPDATA%\WinToolbox`
 > 都是当时的状态。现在 exe 叫 `WildCodeToolbox.exe`，配置在 `%APPDATA%\WildCodeToolbox`（v3.0 就迁过去了）。
 
+## 8.17 主题包、便签归位、独立配置窗对齐（v3.6）
+
+- 主题包：`assets/themes/{clay,deep,graphite,pine}/bg.jpg` 四套配套背景插画，设置页选主题时整套套用（配色 + 背景）；生成脚本 `tools/make_theme_backgrounds.py`，回归脚本 `tools/regress_theme_pack.py`。
+- 便签：修开启开关后便签不显示、贴角位置不对的问题；配置页右上角与组件页加恢复默认位置入口。
+- 独立配置窗（`shelf` / `space_watch` / `shredder`）：页面底与卡片底分层，去掉半截亮框与根窗口白边；输入框、按钮、开关、滚动条明度对齐主程序；新增自绘 `gui/check_box.py` 与 `gui/form_ui.py` 卡片骨架。细节见 `docs/Tk配置窗美化对齐_20261219.md`。
+
+### 产物与发版
+
+| 产物 | 大小 | SHA-256 |
+| --- | --- | --- |
+| `dist\WildCodeToolbox.exe`（便携版） | 40086392 B | `de906e9c0d09006209d91532c7182248bd9f86a121864ff9524909d19aec3b2e` |
+| `dist\WildCodeToolbox\WildCodeToolbox.exe`（目录版） | 8826728 B | `350821747c40f0a408de11ad2c0fa0da3919401d4f0f7337a0ee405360a65463` |
+| `dist\WildCodeToolbox-Setup-3.6.0.0.exe`（安装包） | 29602840 B | `ca17999b5f216c6324e18d8846c8423aca6d4eeb658298404770cd62e4d69683` |
+
+三个都盖了 `CN=WildCode` 自签证书 + DigiCert 时间戳，`FileVersion` 3.6.0.0。发在
+<https://github.com/KBrown102/wildcode-toolbox/releases/tag/v3.6.0.0>。
+
 ## 9. 常见问题
 
 
