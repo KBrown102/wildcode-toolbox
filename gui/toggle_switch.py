@@ -17,8 +17,9 @@ class ToggleSwitch(tk.Canvas):
     H = 24
 
     def __init__(self, master, state=True, on_change=None, **kwargs):
+        kwargs.setdefault("bg", C.CARD)
         super().__init__(master, width=self.W, height=self.H,
-                         bg=C.CARD, highlightthickness=0, **kwargs)
+                         highlightthickness=0, **kwargs)
         self._on = bool(state)
         self._on_change = on_change
         self.bind("<Button-1>", self._click)
@@ -33,8 +34,9 @@ class ToggleSwitch(tk.Canvas):
 
     def _redraw(self):
         self.delete("all")
-        bg = C.ACCENT if self._on else C.BUTTON
-        knob = "#ffffff" if self._on else C.TEXT_DIM
+        # 对齐主程序 .switch：关 = 18% 白轨道，开 = accent，圆点始终白色
+        bg = C.ACCENT if self._on else C.SWITCH_OFF
+        knob = "#ffffff"
         r = (self.H - 8) / 2
         y0, y1 = 2, self.H - 2
         x0, x1 = 2, self.W - 2

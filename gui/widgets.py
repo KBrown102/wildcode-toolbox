@@ -127,9 +127,17 @@ class GlassFrame(tk.Frame):
         scene=None,
         transparent_key=None,
         alpha=None,
+        hairline=None,
+        base_color=None,
     ):
-        super().__init__(master, bg=fill)
-        self._scene = scene if scene is not None else _find_scene(master)
+        resolved_scene = scene if scene is not None else _find_scene(master)
+        # 没有 GlassScene（独立配置窗）：圆角外沿露出的必须是父容器的页面底色，
+        # 不能是卡片自己的填充色——否则圆角看不出来，四周只剩一圈同色块。
+        base = None
+        if resolved_scene is None and transparent_key is None:
+            base = base_color or _resolve_bg(master) or fill
+        super().__init__(master, bg=base or fill)
+        self._scene = resolved_scene
         self._fill = fill
         self._alpha = alpha
         self._radius = theme.px(radius)
@@ -138,12 +146,17 @@ class GlassFrame(tk.Frame):
         self._border = border or _auto_border(fill, gradient)
         self._highlight = highlight
         self._shadow = shadow
+        self._hairline = hairline
+        self._base_color = base
         self._photo = None
         self._job = None
 
         # 透明色键：非 None 时圆角四角露出该颜色，由系统透明色键镂空（桌面小组件用）
         self._transparent_key = transparent_key
-        canvas_bg = transparent_key if transparent_key is not None else fill
+        if transparent_key is not None:
+            canvas_bg = transparent_key
+        else:
+            canvas_bg = base or fill
         self.canvas = tk.Canvas(self, bg=canvas_bg, highlightthickness=0, bd=0)
         self.canvas.place(x=0, y=0, relwidth=1, relheight=1)
         self.inner = tk.Frame(self, bg=fill)
@@ -185,7 +198,7 @@ class GlassFrame(tk.Frame):
                 left, top = self.winfo_x(), self.winfo_y()
             base = self._scene.crop(left, top, width, height)
         if base is None:
-            base = Image.new("RGBA", (width, height), theme.rgb(self._fill))
+            base = Image.new("RGBA", (width, height), theme.rgb(self._base_color or self._fill))
 
         if self._shadow:
             shadow = Image.new("RGBA", (width, height), (0, 0, 0, 0))
@@ -207,6 +220,7 @@ class GlassFrame(tk.Frame):
             border=None if self._border == self._fill else self._border,
             highlight=self._highlight and alpha >= 200,
             fill_alpha=alpha,
+            hairline=self._hairline,
         )
         base.alpha_composite(body)
         self._photo = ImageTk.PhotoImage(base, master=self)
@@ -225,6 +239,20 @@ def _find_scene(widget):
         if isinstance(parent, GlassScene):
             return parent
         parent = getattr(parent, "master", None)
+    return None
+
+
+def _resolve_bg(widget):
+    """沿控件链往上找最近一个能读出 bg 的容器（ttk 控件没有 bg 选项，跳过）。"""
+    node = widget
+    while node is not None:
+        try:
+            value = node.cget("bg")
+        except tk.TclError:
+            value = ""
+        if value:
+            return value
+        node = getattr(node, "master", None)
     return None
 
 
@@ -500,13 +528,18 @@ class RoundedButton(tk.Label):
         height = self._pad_y * 2 + theme.px(20)
         gradient = None
 
-        # 边框与填充同色：按钮只靠明度区分，不再外面套一圈线
+        # 边框与填充同色：按钮只靠明度区分，不再外面套一圈线，也不加顶部高光带；
+        # 强调态对齐主程序 .btn.primary——纯 accent 底 + 深色字，悬停提亮。
         if self._state == "disabled":
             fill, border, fg = C.CARD_DEEP, C.CARD_DEEP, C.TEXT_MUTED
         elif self._accent:
-            fill, border, fg = (None, C.ACCENT, "#ffffff") if self._state == "hover" else (
-                None, C.ACCENT, "#ffffff")
-            gradient = (C.ACCENT, C.ACCENT_DARK)
+            if self._state == "hover":
+                fill = C.ACCENT_LIGHT
+            elif self._state == "pressed":
+                fill = C.ACCENT_DARK
+            else:
+                fill = C.ACCENT
+            border, fg = fill, "#06120d"
         elif self._state == "hover":
             fill, border, fg = C.BUTTON_HOVER, C.BUTTON_HOVER, C.TEXT
         elif self._state == "pressed":
@@ -520,7 +553,7 @@ class RoundedButton(tk.Label):
             fill=fill,
             gradient=gradient,
             border=border,
-            highlight=not self._accent,
+            highlight=False,
         )
         self._photo = ImageTk.PhotoImage(image, master=self)
         self.configure(image=self._photo, fg=fg, compound="center")

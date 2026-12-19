@@ -2,13 +2,14 @@
 (function () {
   const { $, esc, toast, rpc, confirm } = window.WT;
 
-  const THEMES = {
+  const FALLBACK_THEMES = {
     deep: { label: '深海', base: '#0d1420', accent: '#6f93cd' },
     graphite: { label: '石墨', base: '#111316', accent: '#8a95a6' },
     pine: { label: '松林', base: '#0e1413', accent: '#68a089' },
     clay: { label: '陶土', base: '#141110', accent: '#bd875e' },
   };
-  const ORDER = ['deep', 'graphite', 'pine', 'clay'];
+  let themePacks = Object.assign({}, FALLBACK_THEMES);
+  let order = ['deep', 'graphite', 'pine', 'clay'];
   const FITS = [
     ['cover', '铺满', '填满窗口，多出来的裁掉'],
     ['contain', '完整', '整张都显示，可能留边'],
@@ -69,18 +70,19 @@
   }
 
   function paintTheme(themeId, accent) {
-    const spec = THEMES[themeId] || THEMES.pine;
+    const spec = themePacks[themeId] || themePacks.pine || FALLBACK_THEMES.pine;
     const root = document.documentElement;
     root.style.setProperty('--accent', accent || spec.accent);
     root.style.setProperty('--base', spec.base);
     root.style.setProperty('--accent-deep', accent || spec.accent);
   }
 
-  function renderThemes(themeId) {
+  function renderThemes(packId) {
     const box = $('#set-themes');
-    box.innerHTML = ORDER.map(id => {
-      const spec = THEMES[id];
-      const on = id === themeId;
+    box.innerHTML = order.map(id => {
+      const spec = themePacks[id];
+      if (!spec) return '';
+      const on = id === packId;
       return `<button class="btn" data-theme="${id}"
         style="display:flex;align-items:center;gap:9px;padding:0 12px;height:38px;
                ${on ? 'background:rgba(255,255,255,.16)' : ''}">
@@ -99,22 +101,53 @@
 
   async function pickTheme(themeId) {
     try {
-      const result = await rpc('settings_set', 'theme', themeId);
+      const result = await rpc('apply_theme_pack', themeId);
       if (!result.ok) { toast(result.reason || '保存失败', true); return; }
-      conf.theme = themeId;
-      paintTheme(themeId, conf.accent);
-      renderThemes(themeId);
-      toast('主题已切换为「' + THEMES[themeId].label + '」');
+      conf.theme = result.theme || themeId;
+      conf.themePack = result.themePack || themeId;
+      conf.accent = result.accent || '';
+      conf.bgFit = result.bgFit || conf.bgFit || 'cover';
+      conf.bgDim = result.bgDim;
+      bgKind = result.bgKind || bgKind;
+      const pack = themePacks[conf.themePack] || FALLBACK_THEMES[conf.themePack] || {};
+      paintTheme(conf.themePack, conf.accent);
+      document.documentElement.style.setProperty('--dim', (Number(conf.bgDim) / 100).toFixed(2));
+      $('#set-dim').value = conf.bgDim;
+      $('#set-dim-val').textContent = conf.bgDim + '%';
+      refreshPhoto(result.bgUrl, conf.bgFit, window.WT.video ? window.WT.video.state() : null);
+      renderThemes(conf.themePack);
+      renderFit(conf.bgFit || 'cover', bgKind);
+      $('#set-video-row').hidden = bgKind !== 'video';
+      $('#set-accent').value = conf.accent || pack.accent || '';
+      $('#set-bg-path').textContent = '内置主题背景：' + (pack.label || conf.themePack);
+      toast('主题已切换为「' + (pack.label || conf.themePack) + '」');
     } catch (err) { toast(String(err.message || err), true); }
   }
 
-  function paintData(data) {
-    conf = data;
-    paintTheme(data.theme, data.accent);
-    renderThemes(data.theme);
+  function bgPathLabel(data) {
+    const raw = data.bgImage || '';
+    if (!raw) return '未设置（用深色底）';
+    if (raw.startsWith('theme://')) {
+      const pid = raw.slice(8);
+      const spec = themePacks[pid];
+      return spec ? '内置主题背景：' + spec.label : '内置主题背景';
+    }
+    return raw;
+  }
 
-    $('#set-accent').value = data.accent || THEMES[data.theme].accent;
-    $('#set-bg-path').textContent = data.bgImage || '未设置（用深色底）';
+  function paintData(data) {
+    if (Array.isArray(data.themes) && data.themes.length) {
+      themePacks = Object.fromEntries(data.themes.map(p => [p.id, p]));
+      order = data.themes.map(p => p.id);
+    }
+    const activePack = data.themePack || data.theme || 'pine';
+    conf = data;
+    conf.themePack = activePack;
+    paintTheme(activePack, data.accent);
+    renderThemes(activePack);
+
+    $('#set-accent').value = data.accent || (themePacks[activePack] || {}).accent || '';
+    $('#set-bg-path').textContent = bgPathLabel(data);
     $('#set-dim').value = data.bgDim;
     $('#set-dim-val').textContent = data.bgDim + '%';
     document.documentElement.style.setProperty('--dim', (data.bgDim / 100).toFixed(2));
@@ -243,15 +276,15 @@
       const result = await rpc('settings_set', 'accent', value);
       if (!result.ok) { toast(result.reason || '保存失败', true); return; }
       conf.accent = value;
-      paintTheme(conf.theme, value);
+      paintTheme(conf.themePack, value);
       toast('主色已改为 ' + value);
     });
     $('#set-accent-reset').addEventListener('click', async () => {
       const result = await rpc('settings_set', 'accent', '');
       if (!result.ok) { toast(result.reason || '保存失败', true); return; }
       conf.accent = '';
-      paintTheme(conf.theme, '');
-      $('#set-accent').value = THEMES[conf.theme].accent;
+      paintTheme(conf.themePack, '');
+      $('#set-accent').value = (themePacks[conf.themePack] || {}).accent || '';
       toast('主色已恢复跟随主题');
     });
 

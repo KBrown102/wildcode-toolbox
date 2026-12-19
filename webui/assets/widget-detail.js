@@ -194,7 +194,8 @@
           <span class="note">扫描后把便签窗口贴到屏幕右下角</span></div>
         <div class="row-actions">
           <button class="btn primary" data-act="save">保存并应用</button>
-          <span class="note">便签窗口、立即刷新、导出清单都在组件自己的进程里，这一版外壳只改配置</span>
+          <button class="btn" data-act="shelf_open">打开便签窗口</button>
+          <span class="note">便签窗口跑在独立进程里；位置跑偏了点便签标题栏上的归位按钮</span>
         </div>
       </div>`;
     }
@@ -458,6 +459,15 @@
         toast((result && result.reason) || '已打开粉碎窗口');
       } catch (err) {
         toast('打不开粉碎窗口：' + (err.message || err), true);
+      }
+      return;
+    }
+    if (action === 'shelf_open') {
+      try {
+        const result = await rpc('plugin_action', data.id, 'shelf_open');
+        toast((result && result.reason) || '已打开便签窗口');
+      } catch (err) {
+        toast('打不开便签窗口：' + (err.message || err), true);
       }
       return;
     }

@@ -25,8 +25,8 @@ from gui import plugin_page          # noqa: E402
 # 每个组件单独开窗时给一个合身的默认尺寸（宽, 高）
 SIZES = {
     "accel": (620, 860),
-    "space": (580, 440),
-    "shelf": (720, 820),
+    "space": (580, 460),
+    "shelf": (720, 940),
     "generic": (560, 480),
 }
 
@@ -51,6 +51,13 @@ class SingleApp:
         root.minsize(min(width, 520), min(height, 380))
 
         theme.init(root)
+        # 带 form_ui 卡片的页面用整页底色 C.BG 浮卡片；加速类还走 gui/accel_ui 的
+        # 旧式 ttk 控件，直接铺在 C.CARD 上，保持原样不强行套底色。
+        self._page_bg = C.CARD if plugin.detail == "accel" else C.BG
+        self._page_style = "TFrame" if self._page_bg == C.CARD else "Page.TFrame"
+        # 根窗口默认 SystemButtonFace（浅灰 #f0f0f0），任何没被控件盖住的缝都会露白边；
+        # 先铺成页面底色，后面只在这层上放内容。
+        root.configure(bg=self._page_bg)
         self._apply_icon()
         self.frameless = FramelessWindow(root, min_width=width, min_height=height)
         self.frameless.apply()
@@ -123,12 +130,21 @@ class SingleApp:
         self.controls.pack(side="right")
 
     def _build_content(self):
-        holder = tk.Frame(self.root, bg=C.CARD)
-        holder.pack(fill="both", expand=True, padx=theme.px(10), pady=(theme.px(8), theme.px(6)))
-        self._canvas = tk.Canvas(holder, bg=C.CARD, highlightthickness=0)
-        bar = ttk.Scrollbar(holder, orient="vertical", command=self._canvas.yview)
+        # 整页铺页面底色（对齐主程序壳层），卡片（C.CARD）才浮在页面上；
+        # 四周不再留露出根窗口的缝隙。
+        bg = self._page_bg
+        holder = tk.Frame(self.root, bg=bg)
+        holder.pack(fill="both", expand=True)
+        self._canvas = tk.Canvas(holder, bg=bg, highlightthickness=0, bd=0)
+        bar = ttk.Scrollbar(
+            holder, orient="vertical", style="Page.Vertical.TScrollbar",
+            command=self._canvas.yview,
+        )
         self._canvas.configure(yscrollcommand=bar.set)
-        self.container = ttk.Frame(self._canvas, padding=theme.px(12))
+        self.container = ttk.Frame(
+            self._canvas, style=self._page_style,
+            padding=(theme.px(16), theme.px(14), theme.px(8), theme.px(14)),
+        )
         self._window_item = self._canvas.create_window((0, 0), window=self.container, anchor="nw")
         self.container.bind(
             "<Configure>", lambda _e: self._canvas.configure(scrollregion=self._canvas.bbox("all"))
@@ -243,7 +259,7 @@ class SingleApp:
             )
         except Exception as exc:  # noqa: BLE001
             tk.Label(self.container, text="界面加载失败：%s" % exc,
-                     bg=C.CARD, fg=C.WARN, font=theme.font(9),
+                     bg=self._page_bg, fg=C.WARN, font=theme.font(9),
                      justify="left", wraplength=520).pack(anchor="w")
             return
         if self.page is None:
@@ -251,7 +267,7 @@ class SingleApp:
                 self.container,
                 text="%s 没有声明界面模块（manifest 缺 ui 字段），\n"
                      "只能用组件中心里的通用信息页查看它。" % self.plugin.name,
-                bg=C.CARD, fg=C.TEXT_DIM, font=theme.font(9), justify="left",
+                bg=self._page_bg, fg=C.TEXT_DIM, font=theme.font(9), justify="left",
             ).pack(anchor="w")
 
     def _report_errors(self):

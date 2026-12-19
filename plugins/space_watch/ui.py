@@ -7,66 +7,70 @@ from tkinter import ttk, messagebox
 from gui import theme
 from gui.theme import C
 from gui.toggle_switch import ToggleSwitch
+from gui import form_ui as F
 from modules import common, space_monitor
 
 
 def build(page):
     _header(page)
-    _enable_row(page)
-    _status_row(page)
-    _params_row(page)
-    ttk.Button(page.container, text="保存并应用",
-               command=lambda: _save(page)).pack(anchor="w", pady=(theme.px(12), 0))
+    _enable_section(page)
+    _params_section(page)
     page.on_refresh(lambda: refresh_status(page))
     refresh_status(page)
 
 
 def _header(page):
     plugin = page.plugin
+    bg = C.BG if page.standalone else C.CARD
     tk.Label(page.container, text="%s %s" % (plugin.icon or "🧩", plugin.name),
-             bg=C.CARD, fg=C.TEXT, font=theme.font(12, True)).pack(anchor="w")
+             bg=bg, fg=C.TEXT, font=theme.font(12, True)).pack(anchor="w")
     tk.Label(page.container,
              text=plugin.detail_desc or plugin.summary or "",
-             bg=C.CARD, fg=C.TEXT_DIM, font=theme.font(9), justify="left",
-             wraplength=470).pack(anchor="w", pady=(2, theme.px(10)))
+             bg=bg, fg=C.TEXT_DIM, font=theme.font(9), justify="left",
+             wraplength=520).pack(anchor="w", pady=(2, theme.px(10)))
     if not page.standalone and page.host is not None and hasattr(page.host, "_show_list"):
-        ttk.Button(page.container, text="← 返回组件列表",
-                   command=page.host._show_list).pack(anchor="w", pady=(0, theme.px(10)))
+        F.Button(page.container, "← 返回组件列表",
+                 command=page.host._show_list).pack(anchor="w", pady=(0, theme.px(10)))
 
 
-def _enable_row(page):
-    head = ttk.Frame(page.container)
-    head.pack(fill="x", pady=(0, 4))
-    ttk.Label(head, text="启用低空间预警").pack(side="left")
+def _enable_section(page):
+    sec = F.Section(page.container)
+    head = sec.add_frame()
+    tk.Label(head, text="启用低空间预警", bg=C.CARD, fg=C.TEXT,
+             font=theme.font(9)).pack(side="left")
     switch = ToggleSwitch(head, bool(page.section_config().get("enabled", False)),
                           on_change=lambda value: _set_enabled(page, value))
     switch.pack(side="right")
     page.set_enabled_switch(switch)
 
-
-def _status_row(page):
-    status = ttk.Frame(page.container)
-    status.pack(fill="x", pady=(4, 4))
+    status = sec.add_frame(pady=(8, 0))
     var = page.var("status", "-")
-    ttk.Label(status, textvariable=var).pack(side="left")
-    bar = ttk.Progressbar(status, length=200, maximum=100, mode="determinate")
-    bar.pack(side="right")
+    ttk.Label(status, textvariable=var, background=C.CARD, foreground=C.TEXT_DIM,
+              font=theme.font(9)).pack(side="left")
+    bar_row = sec.add_frame(pady=(6, 0))
+    bar = ttk.Progressbar(bar_row, maximum=100, mode="determinate")
+    bar.pack(fill="x")
     page.bar = bar
 
 
-def _params_row(page):
+def _params_section(page):
     config = page.section_config()
-    controls = ttk.Frame(page.container)
-    controls.pack(fill="x", pady=(4, 0))
-    ttk.Label(controls, text="阈值（GB）：").pack(side="left")
+    sec = F.Section(page.container, "预警参数")
+
+    threshold = F.Field(sec.body, "阈值（GB）")
     page.var("threshold", str(config.get("thresholdGB", 15)))
-    ttk.Entry(controls, textvariable=page.get_var("threshold"), width=6).pack(
-        side="left", padx=(0, 12))
-    ttk.Label(controls, text="检查间隔（分钟）：").pack(side="left")
+    ttk.Entry(threshold.body, textvariable=page.get_var("threshold"), width=8).pack(side="left")
+
+    interval = F.Field(sec.body, "检查间隔")
     page.var("interval", str(config.get("intervalMinutes", 30)))
-    ttk.Entry(controls, textvariable=page.get_var("interval"), width=6).pack(
-        side="left", padx=(0, 12))
-    ttk.Button(controls, text="立即检查", command=lambda: _check_now(page)).pack(side="left")
+    ttk.Entry(interval.body, textvariable=page.get_var("interval"), width=8).pack(side="left")
+    tk.Label(interval.body, text="分钟", bg=C.CARD, fg=C.TEXT_MUTED,
+             font=theme.font(9)).pack(side="left", padx=(8, 0))
+
+    actions = sec.add_frame(pady=(4, 0))
+    F.Button(actions, "保存并应用", accent=True,
+             command=lambda: _save(page)).pack(side="left")
+    F.Button(actions, "立即检查", command=lambda: _check_now(page)).pack(side="left", padx=(8, 0))
 
 
 def refresh_status(page):

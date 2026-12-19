@@ -70,6 +70,7 @@ def _defaults():
     base = {
         "app": {
             "theme": "deep",
+            "themePack": "",
             "accent": "",
             "bgImage": "",
             "bgFit": "cover",

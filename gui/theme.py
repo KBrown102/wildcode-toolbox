@@ -77,6 +77,7 @@ def build_palette(theme_id="deep", accent=None):
         "CARD_DEEP": mix(base, white, 0.028),
         "STATUS": mix(base, white, 0.04),
         "INPUT": mix(mix(base, white, 0.05), main, 0.04),
+        "INPUT_FOCUS": mix(mix(base, white, 0.09), main, 0.04),
         "BUTTON": mix(mix(base, white, 0.115), main, 0.05),
         "BUTTON_HOVER": mix(mix(base, white, 0.16), main, 0.06),
         "ACCENT": main,
@@ -93,6 +94,14 @@ def build_palette(theme_id="deep", accent=None):
     }
     palette["ACCENT_BORDER"] = mix(main, white, 0.12)
 
+    # 输入类控件：对齐主程序 .input（rgba(255,255,255,.085) 叠在卡片上），
+    # 比卡片亮一档才看得出输入区；聚焦时再亮到 .13，不另加描边。
+    palette["INPUT"] = mix(palette["CARD"], white, 0.085)
+    palette["INPUT_FOCUS"] = mix(palette["CARD"], white, 0.13)
+    # 复选框底（主程序 .check 的 .14 白）与开关轨道关闭态（.18 白）
+    palette["CHECK_BG"] = mix(palette["CARD"], white, 0.14)
+    palette["SWITCH_OFF"] = mix(palette["CARD"], white, 0.18)
+
     # 有背景图时，把面积色的面板按底图的平均色调往回收一档：
     # 面板不再是和照片无关的冷灰块，而是照片的「同色系磨砂」，边缘缝隙里的照片才不突兀。
     tone = _photo_tone(base)
@@ -100,7 +109,8 @@ def build_palette(theme_id="deep", accent=None):
         # 只借底图的色相与一点饱和度，明度仍按主题系数走：
         # 否则换成一张亮照片，面板会跟着变白，浅灰字直接读不出来。
         for key in ("HEADER", "NAV", "NAV_ITEM", "NAV_ITEM_HOVER", "CARD", "CARD_ALT",
-                    "CARD_DEEP", "STATUS", "INPUT", "BUTTON", "BUTTON_HOVER"):
+                    "CARD_DEEP", "STATUS", "INPUT", "INPUT_FOCUS", "BUTTON", "BUTTON_HOVER",
+                    "CHECK_BG", "SWITCH_OFF"):
             palette[key] = _photo_tint(palette[key], tone, 0.35)
         palette["BORDER"] = palette["CARD"]
     return palette
@@ -183,6 +193,9 @@ class C:
     CARD_DEEP = "#151e30"
     STATUS = "#151d2e"
     INPUT = "#131b2c"
+    INPUT_FOCUS = "#1c2840"
+    CHECK_BG = "#26334f"
+    SWITCH_OFF = "#31405f"
     BUTTON = "#283349"
     BUTTON_HOVER = "#344565"
     ACCENT = "#5f8ce6"
@@ -257,6 +270,8 @@ def _init_style(root):
 
     style.configure(".", background=C.CARD, foreground=C.TEXT, font=font(9), focuscolor=C.ACCENT)
     style.configure("TFrame", background=C.CARD)
+    # 独立配置窗的页面底（single_app）：整页铺主题底色，卡片才浮得出来
+    style.configure("Page.TFrame", background=C.BG)
     style.configure("TLabel", background=C.CARD, foreground=C.TEXT)
     style.configure("Card.TLabel", background=C.CARD, foreground=C.TEXT)
     style.configure("Dim.TLabel", background=C.CARD, foreground=C.TEXT_DIM)
@@ -344,9 +359,13 @@ def _init_style(root):
         bordercolor=C.INPUT,
         lightcolor=C.INPUT,
         darkcolor=C.INPUT,
-        padding=px(4),
+        relief="flat",
+        borderwidth=0,
+        borderradius=8,
+        padding=(px(11), px(6)),
     )
-    style.map("TEntry", bordercolor=[("focus", C.ACCENT)], fieldbackground=[("disabled", C.CARD_DEEP)])
+    style.map("TEntry", bordercolor=[("focus", C.INPUT_FOCUS)],
+              fieldbackground=[("disabled", C.CARD_DEEP), ("focus", C.INPUT_FOCUS)])
 
     style.configure(
         "TCombobox",
@@ -376,16 +395,18 @@ def _init_style(root):
         background=C.BUTTON,
         foreground=C.TEXT,
         arrowcolor=C.TEXT_DIM,
-        bordercolor=C.BORDER,
+        bordercolor=C.INPUT,
         padding=px(3),
     )
 
-    style.configure("TCheckbutton", background=C.CARD, foreground=C.TEXT, focuscolor=C.CARD)
+    style.configure("TCheckbutton", background=C.CARD, foreground=C.TEXT, focuscolor=C.CARD,
+                    indicatorbackground=C.CHECK_BG, indicatorbordercolor=C.CHECK_BG)
     style.map(
         "TCheckbutton",
         background=[("active", C.CARD)],
         foreground=[("disabled", C.TEXT_MUTED)],
-        indicatorcolor=[("selected", C.ACCENT), ("!selected", C.INPUT)],
+        indicatorcolor=[("selected", C.ACCENT), ("!selected", C.CHECK_BG)],
+        indicatorbordercolor=[("selected", C.ACCENT), ("!selected", C.CHECK_BG)],
     )
     style.configure("TRadiobutton", background=C.CARD, foreground=C.TEXT, focuscolor=C.CARD)
     style.map("TRadiobutton", background=[("active", C.CARD)], indicatorcolor=[("selected", C.ACCENT)])
@@ -454,6 +475,50 @@ def _init_style(root):
         )
         style.map(name, background=[("active", C.BUTTON_HOVER)], arrowcolor=[("active", C.TEXT)])
 
+    # 独立配置窗的滚动条：铺在页面底（C.BG）上，轨道和箭头都隐进底色，只留一根滑块
+    # （对应主程序 ::-webkit-scrollbar-thumb rgba(255,255,255,.16)，宽 8，无轨道）。
+    _thumb = mix(C.BG, "#ffffff", 0.16)
+    _thumb_hover = mix(C.BG, "#ffffff", 0.26)
+    style.configure(
+        "Page.Vertical.TScrollbar",
+        background=_thumb,
+        troughcolor=C.BG,
+        bordercolor=C.BG,
+        lightcolor=_thumb,
+        darkcolor=_thumb,
+        arrowcolor=C.BG,
+        relief="flat",
+        borderwidth=0,
+        arrowsize=px(8),
+        gripcount=0,
+    )
+    style.map(
+        "Page.Vertical.TScrollbar",
+        background=[("active", _thumb_hover), ("pressed", _thumb_hover)],
+        arrowcolor=[("active", C.BG), ("pressed", C.BG)],
+    )
+    # 卡片内部的滚动条（比如扫描路径列表）：同一套做法，轨道贴卡片底色
+    _card_thumb = mix(C.CARD, "#ffffff", 0.16)
+    _card_thumb_hover = mix(C.CARD, "#ffffff", 0.26)
+    style.configure(
+        "Card.Vertical.TScrollbar",
+        background=_card_thumb,
+        troughcolor=C.CARD,
+        bordercolor=C.CARD,
+        lightcolor=_card_thumb,
+        darkcolor=_card_thumb,
+        arrowcolor=C.CARD,
+        relief="flat",
+        borderwidth=0,
+        arrowsize=px(8),
+        gripcount=0,
+    )
+    style.map(
+        "Card.Vertical.TScrollbar",
+        background=[("active", _card_thumb_hover), ("pressed", _card_thumb_hover)],
+        arrowcolor=[("active", C.CARD), ("pressed", C.CARD)],
+    )
+
     style.configure(
         "Horizontal.TScale",
         background=C.CARD_ALT,
@@ -469,13 +534,13 @@ def _init_style(root):
 def style_listbox(listbox):
     """统一下拉/列表控件配色（tk 原生控件不走 ttk 样式）。"""
     listbox.configure(
-        background=C.CARD_DEEP,
+        background=C.INPUT,
         foreground=C.TEXT,
         selectbackground=C.ACCENT_DARK,
         selectforeground="#ffffff",
-        highlightthickness=1,
-        highlightbackground=C.BORDER,
-        highlightcolor=C.ACCENT,
+        highlightthickness=0,
+        highlightbackground=C.INPUT,
+        highlightcolor=C.INPUT,
         borderwidth=0,
         font=font(9),
         activestyle="none",
@@ -507,11 +572,13 @@ def rounded_image(
     border_width=1,
     highlight=True,
     fill_alpha=255,
+    hairline=None,
 ):
     """绘制圆角玻璃卡片图像。
 
     fill: 纯色十六进制；gradient: (top_hex, bottom_hex) 纵向渐变；
-    border: 描边颜色；highlight: 是否加顶部高光。
+    border: 描边颜色；highlight: 是否加顶部高光带；
+    hairline: 顶部 1px 发丝亮线的 alpha（0~255），对齐 CSS inset 0 1px 0。
     """
     width, height = max(1, size[0]), max(1, size[1])
     radius = max(1, min(radius, min(width, height) // 2))
@@ -547,6 +614,21 @@ def rounded_image(
         top_half = Image.new("L", (width, height), 0)
         ImageDraw.Draw(top_half).rectangle([0, 0, width, max(1, height // 3)], fill=255)
         image.alpha_composite(Image.composite(sheen, Image.new("RGBA", (width, height), (0, 0, 0, 0)), top_half))
+
+    if hairline:
+        # 只画最顶上一行，再按圆角形状裁掉两头：卡片顶边一条淡亮线，不是一层半透明膜。
+        line = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+        ImageDraw.Draw(line).line(
+            [(0, 0), (width - 1, 0)],
+            fill=(255, 255, 255, max(0, min(255, int(hairline)))),
+            width=1,
+        )
+        shape = Image.new("L", (width, height), 0)
+        ImageDraw.Draw(shape).rounded_rectangle(
+            [0, 0, width - 1, height - 1], radius=radius, fill=255
+        )
+        line.putalpha(ImageChops.multiply(line.getchannel("A"), shape))
+        image.alpha_composite(line)
 
     if border:
         ImageDraw.Draw(image).rounded_rectangle(

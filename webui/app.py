@@ -74,6 +74,49 @@ BG_VIDEO_MIME = {"mp4": "video/mp4", "webm": "video/webm"}
 BG_FIT = ("cover", "contain", "tile", "center")  # 铺满 / 完整 / 平铺 / 居中
 BG_MAX_FRAMES = 90                              # 动图转 GIF 时最多保留的帧数
 
+# 主题包：配色 + 配套背景 + 压暗成套绑定。点一个包，配色/背景/压暗一起换上。
+# base/accent 沿用早先四套配色；fit/dim 是这套配套背景的默认贴合与压暗。
+THEME_PACKS = {
+    "deep": {
+        "label": "深海", "base": "#0d1420", "accent": "#6f93cd",
+        "fit": "cover", "dim": 28,
+    },
+    "graphite": {
+        "label": "石墨", "base": "#111316", "accent": "#8a95a6",
+        "fit": "cover", "dim": 24,
+    },
+    "pine": {
+        "label": "松林", "base": "#0e1413", "accent": "#68a089",
+        "fit": "cover", "dim": 30,
+    },
+    "clay": {
+        "label": "陶土", "base": "#141110", "accent": "#bd875e",
+        "fit": "cover", "dim": 30,
+    },
+}
+THEME_ORDER = ["deep", "graphite", "pine", "clay"]
+
+
+def theme_pack_list():
+    """给前端的主题包清单（顺序固定，含配色/背景/压暗绑定值）。"""
+    return [{"id": pid, **THEME_PACKS[pid]} for pid in THEME_ORDER]
+
+
+def _theme_pack_file(pack_id):
+    """主题包内置背景的绝对路径；包不存在或文件缺失回空串。"""
+    if pack_id not in THEME_PACKS:
+        return ""
+    path = os.path.join(BASE_DIR, "assets", "themes", pack_id, "bg.jpg")
+    return path if os.path.isfile(path) else ""
+
+
+def _theme_pack_id(source):
+    """背景源若是内置主题包（theme://<id>），返回包 id，否则回空串。"""
+    source = (source or "").strip()
+    if source.startswith("theme://"):
+        return source[len("theme://"):].strip()
+    return ""
+
 MODE_LABELS = {"direct": "直连 IP", "relay": "分片转发", "ca": "证书模式"}
 WINDOW_TITLE = appinfo.APP_TITLE  # 「WildCode 工具箱」，与模块里的 APP_TITLE 同源
 
@@ -114,8 +157,14 @@ def _bg_page_dir():
 
 
 def _bg_source():
-    """配置里那份背景的绝对路径（不存在就回空串）。"""
+    """配置里那份背景的绝对路径（不存在就回空串）。
+
+    内置主题包用 `theme://<id>` 标识，映射到 assets/themes/<id>/bg.jpg。
+    """
     source = ((settings.load_config().get("app") or {}).get("bgImage") or "").strip()
+    pack_id = _theme_pack_id(source)
+    if pack_id:
+        return _theme_pack_file(pack_id)
     if source and os.path.isfile(source):
         return os.path.abspath(source)
     return ""
@@ -131,7 +180,10 @@ def _bg_video_source():
 
 def bg_kind():
     """背景是哪一类：image / page / video / ''（没设）。"""
-    source = _bg_source() or ((settings.load_config().get("app") or {}).get("bgImage") or "")
+    raw = ((settings.load_config().get("app") or {}).get("bgImage") or "")
+    if _theme_pack_id(raw):
+        return "image"
+    source = _bg_source() or raw
     ext = os.path.splitext(source)[1].lower().lstrip(".")
     if ext in BG_VIDEO_EXTS:
         return "video"
@@ -205,7 +257,7 @@ def ensure_background():
     之前这里一律 `convert("RGB")` 再存 JPEG，动图只剩第一帧，所以换了 gif / webp 看着"不动"。
     """
     app_conf = settings.load_config().get("app") or {}
-    source = (app_conf.get("bgImage") or "").strip()
+    source = _bg_source()
     if not source or not os.path.isfile(source):
         _clear_bg_files()
         try:
@@ -329,6 +381,7 @@ def snapshot():
         "isAdmin": is_admin,
         "version": appinfo.APP_VERSION,
         "theme": app_conf.get("theme") or "pine",
+        "themePack": app_conf.get("themePack") or app_conf.get("theme") or "pine",
         "accent": app_conf.get("accent") or "",
         "bgDim": app_conf.get("bgDim", 30),
         "bgFit": app_conf.get("bgFit") or "cover",
@@ -337,6 +390,7 @@ def snapshot():
         "bgVolume": int(app_conf.get("bgVolume", 40) or 0),
         "bgPaused": bool(app_conf.get("bgPaused", False)),
         "bgUrl": bg_url(),
+        "themes": theme_pack_list(),
         "errors": ["%s：%s" % (pid, msg) for pid, msg in plugins_host.errors()],
     }
 
@@ -519,6 +573,18 @@ def _open_shred_window():
     subprocess.Popen(argv, cwd=BASE_DIR, close_fds=True)
 
 
+def _open_shelf_window():
+    """调起项目便签独立进程（main.py --app shelf）。
+
+    主外壳不承载 shelf 后台，便签浮窗跑在这个独立进程里；详情页按钮从这里拉起。
+    """
+    if getattr(sys, "frozen", False):
+        argv = [sys.executable, "--app", "shelf"]
+    else:
+        argv = [sys.executable, os.path.join(BASE_DIR, "main.py"), "--app", "shelf"]
+    subprocess.Popen(argv, cwd=BASE_DIR, close_fds=True)
+
+
 # ------------------------------------------------------------------ JS API
 class Api(object):
     def __init__(self):
@@ -676,6 +742,9 @@ class Api(object):
         if action == "shred_open":
             _open_shred_window()
             return {"ok": True, "reason": "已打开粉碎窗口"}
+        if action == "shelf_open":
+            _open_shelf_window()
+            return {"ok": True, "reason": "已打开便签窗口"}
         if action in ("menu_install", "menu_remove"):
             want = action == "menu_install"
             config = settings.load_config()
@@ -970,9 +1039,11 @@ class Api(object):
             "version": appinfo.APP_VERSION,
             "portable": not updater.installed_by_setup(),
             "theme": app_conf.get("theme") or "pine",
+            "themePack": app_conf.get("themePack") or app_conf.get("theme") or "pine",
             "accent": app_conf.get("accent") or "",
             "bgImage": app_conf.get("bgImage") or "",
             "bgUrl": bg_url(),
+            "themes": theme_pack_list(),
             "bgFit": app_conf.get("bgFit") or "cover",
             "bgKind": bg_kind(),
             "bgMuted": bool(app_conf.get("bgMuted", True)),
@@ -993,12 +1064,14 @@ class Api(object):
         }
 
     def settings_set(self, key, value):
-        allowed = {"theme", "accent", "bgImage", "bgFit", "bgDim", "closeAction",
+        allowed = {"theme", "themePack", "accent", "bgImage", "bgFit", "bgDim", "closeAction",
                    "hideHint", "trayMetrics", "cacheDir",
                    "bgMuted", "bgVolume", "bgPaused",
                    "updateAuto", "updateInterval"}
         if key not in allowed:
             return {"ok": False, "reason": "不认识的设置项：%s" % key}
+        if key == "themePack" and str(value) not in THEME_PACKS:
+            return {"ok": False, "reason": "没有这个主题包：%s" % value}
         if key == "bgFit" and str(value) not in BG_FIT:
             return {"ok": False, "reason": "展示方式只有 cover / contain / tile / center"}
         if key == "bgVolume":
@@ -1022,6 +1095,33 @@ class Api(object):
         if key == "bgImage":
             ensure_background()
         return {"ok": bool(ok), "reason": "" if ok else "无法写入配置文件"}
+
+    def apply_theme_pack(self, pack_id):
+        """整套套用主题包：配色 + 内置背景 + 压暗一次落盘，避免多次往返中途不一致。"""
+        pack_id = str(pack_id or "").strip()
+        if pack_id not in THEME_PACKS:
+            return {"ok": False, "reason": "没有这个主题包：%s" % pack_id}
+        pack = THEME_PACKS[pack_id]
+        ok = settings.save_app(
+            theme=pack_id, themePack=pack_id,
+            bgImage="theme://%s" % pack_id,
+            bgFit=pack["fit"], bgDim=pack["dim"],
+        )
+        if not ok:
+            return {"ok": False, "reason": "配置写不进去"}
+        ensure_background()
+        app_conf = settings.load_config().get("app") or {}
+        return {
+            "ok": True,
+            "theme": pack_id,
+            "themePack": pack_id,
+            "accent": app_conf.get("accent") or "",
+            "bgFit": pack["fit"],
+            "bgDim": pack["dim"],
+            "bgKind": bg_kind(),
+            "bgUrl": bg_url(),
+            "themes": theme_pack_list(),
+        }
 
     def bg_pick(self):
         """弹系统文件选择框挑背景，返回新路径（取消返回空串）。图片、动图、html 页面、视频都行。"""
@@ -1389,7 +1489,7 @@ RPC_METHODS = {
     "process_list", "process_detail", "process_kill", "process_suspend", "process_resume",
     "apps_list", "app_action", "app_command",
     "startup_list", "startup_action", "startup_add", "pick_file",
-    "settings_get", "settings_set", "bg_pick", "bg_clear", "pick_dir",
+    "settings_get", "settings_set", "apply_theme_pack", "bg_pick", "bg_clear", "pick_dir",
     "autostart_set", "cache_dir_open", "open_url", "restart_app",
     "update_state", "update_check", "update_skip", "update_download",
     "update_progress", "update_install",

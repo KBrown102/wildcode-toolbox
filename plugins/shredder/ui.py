@@ -8,32 +8,29 @@
 import tkinter as tk
 from tkinter import ttk
 
+from gui import theme
 from gui.theme import C
 from gui.toggle_switch import ToggleSwitch
+from gui import form_ui as F
 from modules import shell_menu
 
 
 def build(page):
-    host = page.container
+    sec = F.Section(page.container, "右键菜单")
 
-    ttk.Label(
-        host,
-        text="选中文件或文件夹 → 右键「用 WildCode 粉碎」→ 弹出粉碎窗口。",
-        font=("Microsoft YaHei UI", 10, "bold"),
-    ).pack(anchor="w")
+    tk.Label(sec.body,
+             text="选中文件或文件夹 → 右键「用 WildCode 粉碎」→ 弹出粉碎窗口。",
+             bg=C.CARD, fg=C.TEXT_DIM, font=theme.font(9),
+             justify="left").pack(anchor="w")
+    tk.Label(sec.body,
+             text="粉碎用随机数据覆写1~7轮后删除，不可恢复；窗口里还能先查是哪个进程占着文件、"
+                  "再决定要不要强制关掉它。",
+             bg=C.CARD, fg=C.TEXT_DIM, font=theme.font(9),
+             wraplength=462, justify="left").pack(anchor="w", pady=(6, 10))
 
-    ttk.Label(
-        host,
-        text="粉碎用随机数据覆写 1~7 轮后删除，不可恢复；窗口里还能先查是哪个进程占着文件、"
-             "再决定要不要强制关掉它。",
-        foreground=C.TEXT_DIM,
-        wraplength=520,
-        justify="left",
-    ).pack(anchor="w", pady=(6, 12))
-
-    head = ttk.Frame(host)
-    head.pack(fill="x")
-    ttk.Label(head, text="在资源管理器里加右键菜单").pack(side="left")
+    head = sec.add_frame()
+    tk.Label(head, text="在资源管理器里加右键菜单", bg=C.CARD, fg=C.TEXT,
+             font=theme.font(9)).pack(side="left")
     switch = ToggleSwitch(head, bool(page.section_config().get("enabled", True)),
                           on_change=lambda value: _set_enabled(page, value))
     switch.pack(side="right")
@@ -47,8 +44,8 @@ def build(page):
         else:
             status.set("右键菜单：未注册（打开上面的开关即可装上）")
 
-    ttk.Label(host, textvariable=status, foreground=C.TEXT_MUTED, wraplength=560,
-              justify="left").pack(anchor="w", pady=(4, 0))
+    tk.Label(sec.body, textvariable=status, bg=C.CARD, fg=C.TEXT_MUTED,
+             font=theme.font(9), wraplength=450, justify="left").pack(anchor="w", pady=(8, 0))
 
     def open_window():
         from gui import shred_window
@@ -70,11 +67,10 @@ def build(page):
             page.update_section({"enabled": False})
             page.refresh_list()
 
-    row = ttk.Frame(host)
-    row.pack(anchor="w", pady=(12, 0))
-    ttk.Button(row, text="打开粉碎窗口", command=open_window).pack(side="left")
-    ttk.Button(row, text="重新注册右键菜单", command=install_menu).pack(side="left", padx=6)
-    ttk.Button(row, text="移除右键菜单", command=remove_menu).pack(side="left")
+    actions = sec.add_frame(pady=(12, 0))
+    F.Button(actions, "打开粉碎窗口", command=open_window).pack(side="left")
+    F.Button(actions, "重新注册右键菜单", command=install_menu).pack(side="left", padx=(8, 0))
+    F.Button(actions, "移除右键菜单", command=remove_menu).pack(side="left", padx=(8, 0))
 
     page.on_refresh(refresh_status)
     refresh_status()

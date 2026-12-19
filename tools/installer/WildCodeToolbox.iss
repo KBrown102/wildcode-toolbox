@@ -35,15 +35,9 @@ OutputBaseFilename=WildCodeToolbox-Setup-{#MyAppVersion}
 SetupIconFile={#MySourceRoot}\assets\app.ico
 Compression=lzma2/max
 SolidCompression=yes
-WizardStyle=modern dark
 ; 免 UAC 提权：默认装到用户程序目录（{autopf} 在 lowest 下 = {userpf}），目录选择页保留，可浏览改到其他盘。
 PrivilegesRequired=lowest
 DisableDirPage=no
-; 品牌画板：modern 风格用整页背景图（WizardBackImageFile），竖条大图是 classic 布局、modern 不渲染。
-; 素材由 tools\installer\make_wizard_images.py 生成；右上小图仍保留。
-WizardBackImageFile={#MySourceRoot}\assets\installer\wizard_back.png
-WizardSmallImageFile={#MySourceRoot}\assets\installer\wizard_small.bmp
-WizardBackColor=#161b1d
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0

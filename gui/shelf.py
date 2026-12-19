@@ -141,8 +141,10 @@ class ShelfWindow(tk.Toplevel):
         self._title = self._title_full
         if len(self._title) > 12:
             self._title = self._title[:11] + "…"
-        # 默认展开规格 280x520（项目多时滚动查看）
+        # 默认展开规格 280x520（项目多时滚动查看），默认贴屏幕右上角
         height = DEF_H
+        margin = 12
+        init_x = max(0, self.winfo_screenwidth() - manager.last_width - margin)
 
         self.overrideredirect(True)
         # 默认不置顶（避免遮挡其他窗口），可点 📌 固定
@@ -153,7 +155,7 @@ class ShelfWindow(tk.Toplevel):
             self.attributes("-transparentcolor", KEY_COLOR)
         except tk.TclError:
             pass
-        self.geometry("%dx%d+%d+%d" % (manager.last_width, height, 100, 100))
+        self.geometry("%dx%d+%d+%d" % (manager.last_width, height, init_x, margin))
         self._expanded_height = height
 
         # 圆角玻璃容器：内容全部放进 inner；transparent_key 让圆角四角镂空透明，
@@ -193,6 +195,10 @@ class ShelfWindow(tk.Toplevel):
 
         self._pin_label = self._header_button(header, "📌", 11, self.toggle_pin)
         self._pin_label.pack(side="right", padx=6, pady=13)
+
+        self._btn_reset = self._header_button(header, "⌂", 12, self.reset_position)
+        self._btn_reset.pack(side="right", padx=6, pady=13)
+        ToolTip(self._btn_reset, "恢复默认位置（右上角）")
 
         # 路径栏
         pathbar = tk.Frame(parent, bg=C.CARD, height=self.PATHBAR_H)
@@ -598,6 +604,19 @@ class ShelfWindow(tk.Toplevel):
         except Exception:  # noqa: BLE001
             pass
 
+    def reset_position(self):
+        """把窗口移回默认位置：屏幕右上角，留边距。"""
+        try:
+            width = self.manager.last_width
+            height = self._expanded_height or self.winfo_height()
+            screen_w = self.winfo_screenwidth()
+            margin = 12
+            x = screen_w - width - margin
+            y = margin
+            self.geometry("%dx%d+%d+%d" % (width, height, max(0, x), max(0, y)))
+        except Exception:  # noqa: BLE001
+            pass
+
 
 class ShelfTray:
     """项目便签的独立托盘图标：显示/隐藏全部、刷新、退出。"""
@@ -852,17 +871,21 @@ class ShelfManager:
 
     def _rebuild(self, result):
         self._destroy_windows()
-        anchor_x, anchor_y = 80, 80
+        margin = 12
+        base_x = max(0, self.root.winfo_screenwidth() - DEF_W - margin)
+        base_y = margin
+        step = 28
         scanned_at = result.get("scannedAt") or int(time.time())
+        index = 0
         for group in result["groups"]:
             if not group["projects"]:
                 continue
             group["scannedAt"] = scanned_at
             window = ShelfWindow(self, group)
-            window.geometry("+%d+%d" % (anchor_x, anchor_y))
+            off = step * index
+            window.geometry("+%d+%d" % (max(0, base_x - off), base_y + off))
             self.windows.append(window)
-            anchor_x += 40
-            anchor_y += 40
+            index += 1
         if self._dock_corner and self.windows:
             self._dock_windows_to_corner()
 

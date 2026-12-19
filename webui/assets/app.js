@@ -111,24 +111,32 @@ function showMenu(x, y, items) {
   setTimeout(() => document.addEventListener('mousedown', close), 0);
 }
 
-/* 四套主题只差底色与强调色，玻璃配方不动 */
-const THEMES = {
+/* 四套主题只差底色与强调色，玻璃配方不动；清单以后端下发为准，这份仅兜底 */
+const FALLBACK_THEMES = {
   deep: { label: '深海', base: '#0d1420', accent: '#6f93cd' },
   graphite: { label: '石墨', base: '#111316', accent: '#8a95a6' },
   pine: { label: '松林', base: '#0e1413', accent: '#68a089' },
   clay: { label: '陶土', base: '#141110', accent: '#bd875e' },
 };
+let themePacks = Object.assign({}, FALLBACK_THEMES);
 
 function applyLook(themeId, accent) {
-  const spec = THEMES[themeId] || THEMES.pine;
+  const spec = themePacks[themeId] || themePacks.pine || FALLBACK_THEMES.pine;
   const root = document.documentElement;
   root.style.setProperty('--base', spec.base);
   root.style.setProperty('--accent', accent || spec.accent);
   root.style.setProperty('--accent-deep', accent || spec.accent);
 }
 
+function setThemePacks(list) {
+  if (Array.isArray(list) && list.length) {
+    themePacks = Object.fromEntries(list.map(p => [p.id, p]));
+  }
+}
+
 window.WT = { $, $all, esc, fmtBytes, fmtPercent, toast, rpc, confirm: confirmBox,
-              menu: showMenu, THEMES, applyLook, applyBackground,
+              menu: showMenu, THEMES: FALLBACK_THEMES, applyLook, applyBackground,
+              setThemePacks,
               video: { set: setVideoPrefs, state: () => Object.assign({}, videoPrefs),
                        on: onVideoChange },
               reloadWidgets: flag => loadWidgets(flag !== false) };
@@ -333,7 +341,9 @@ async function loadWidgets(withSpinner) {
 }
 
 function applyTheme(data) {
-  applyLook(data.theme, data.accent);
+  setThemePacks(data.themes);
+  const activePack = data.themePack || data.theme || 'pine';
+  applyLook(activePack, data.accent);
   const verText = $('#titlebar .brand-text .ver');
   if (verText && data.version) verText.textContent = data.version + ' · WebView2';
   const adminText = $('#admin-text');
