@@ -7,7 +7,7 @@
 
 > **改名说明（v3.5.0.0）**：本版由「WildCode 系统优化工具」更名为「WildCode 工具箱」（英文 WildCode Toolbox）。功能早已超出系统优化范围，图标也是工具箱造型，名称与图形对齐；仓库同步更名为 `KBrown102/wildcode-toolbox`。下文早期段落里的 `WinToolbox.exe`、`%APPDATA%\WinToolbox`、旧产品名属于历史记录，保留未改；当前版本可执行文件名为 `WildCodeToolbox.exe`，数据目录 `%APPDATA%\WildCodeToolbox`。
 
-> **当前版本 v3.1.0.0**：界面外壳从 tkinter 换成 pywebview + WebView2（见 8.12），项目位于 `E:\WorkSpeace\WorkSpeace_Marvis\WinToolbox`。
+> **当前版本 v3.1.0.0**：界面外壳从 tkinter 换成 pywebview + WebView2（见 8.12），项目源码在本仓库。
 > - v2.0：深色**玻璃拟态（毛玻璃 + 圆角卡片）**界面、导航与程序图标全面接入真实 .ico 图标、
 >   列表项支持**右键菜单**、进程/应用列表显示**真实程序图标**、**PyInstaller 单文件 exe**；
 > - v2.1：新增**右下角系统托盘**（CPU/内存占用显示、内存清理、开机自启、退出）、**无边框窗口**
@@ -614,7 +614,7 @@ python tools\verify\smoke_内存页.py         :: 内存页行为 12 项（假�
 ## 8.6 冻结版的插件加载（v2.8.1）
 
 症状：组件中心点开某个组件，详情页整页报
-`ValueError: 界面模块不存在: C:\Users\...\Temp\_MEI00005d102\plugins\space_watch\ui.py`。
+`ValueError: 界面模块不存在: <临时目录>\_MEI00005d102\plugins\space_watch\ui.py`。
 
 原因是 onefile 包运行时会把 `plugins/` 解压到 `%TEMP%\_MEIxxxx`，插件界面按那个路径去读。
 那个临时目录一旦被清掉（管家/清理软件扫垃圾、父进程被强杀），正在运行的程序就再也找不到 `ui.py`，
@@ -737,7 +737,7 @@ WinToolbox-Setup-2.9.0.0.exe /SILENT /NORESTART /CLOSEAPPLICATIONS
 
 程序里靠「exe 同级有没有 `unins000.exe`」判断自己是安装版还是便携版，弹窗版本行会写明是哪种、装在哪。
 
-实测（v2.9.0.0，本机 Administrator）：
+实测（v2.9.0.0，本机）：
 
 | 项 | 结果 |
 | --- | --- |
@@ -1003,7 +1003,7 @@ POST /rpc/<方法名>   body: JSON 数组（就是参数列表）
 
 `gui\` 下只服务 Tk 主窗的十个文件已删：`main_window.py`、`tab_memory.py`、`tab_disk.py`、
 `tab_process.py`、`tab_uninstall.py`、`tab_startup.py`、`tab_settings.py`、`frameless.py`、
-`window_controls.py`、`row_pool.py`。备份在 `E:\WorkSpeace\WorkSpeace_Marvis\_backup\WinToolbox_tk_20261203.zip`。
+`window_controls.py`、`row_pool.py`。备份在本地备份包 `WinToolbox_tk_20261203.zip`。
 
 留在 `gui\` 的是插件小窗那一套：`theme.py`（插件界面配色）、`widgets.py`、`base.py`、
 `toggle_switch.py`、`plugin_page.py`、`single_app.py`（`--app <id>`）、`shelf.py`、`shred_window.py`、
@@ -1341,12 +1341,12 @@ Inno 的 `AppId` 也没动，老安装升级时认得是同一个应用。
 
 ### 升级路径实测（本机真装了一遍）
 
-本机原来装的是 `3.1.0.0`，装在 `D:\Program Files\WinToolbox\`。静默装
+本机原来装的是 `3.1.0.0`，装在旧安装目录。静默装
 `WildCodeToolbox-Setup-3.4.1.0.exe` 之后：
 
 - 装到**原来那个目录**（Inno 记着旧安装路径，老用户不搬家；新装用户才落到 `Program Files\WildCodeToolbox`）；
 - 卸载项变成 `WildCode 系统优化工具 3.4.1.0`；
-- 桌面与开始菜单快捷方式都改指 `D:\Program Files\WinToolbox\WildCodeToolbox.exe`；
+- 桌面与开始菜单快捷方式都改指新安装目录下的 `WildCodeToolbox.exe`；
 - RestartManager 报告「没有正在使用我们文件的程序」，没去关别人正在跑的实例；
 - 装完能起：`bootstrap` 正常、`disk_targets` 5 项、首页 `<title>` 是「WildCode 系统优化工具」。
 
@@ -1395,6 +1395,50 @@ Inno 升级只按新清单覆盖，不会主动删掉改名前留下的旧文件
 三个都盖了 `CN=WildCode` 自签证书 + DigiCert 时间戳，`FileVersion` 3.6.0.0。发在
 <https://github.com/KBrown102/wildcode-toolbox/releases/tag/v3.6.0.0>。
 
+## 8.18 文件站组件（v3.7，合并局域网同步）
+
+使用与配置说明：[plugins/file_station/CONFIG.md](plugins/file_station/CONFIG.md)（组件详情页顶部「配置说明」按钮也指向这里）。
+
+把 `工作台\局域网同步`、`工作台\文件站` 两套独立程序合进工具箱组件中心，只保留一张「文件站」卡（副标题口径：手机与电脑互传），
+不再依赖外部目录和 Tk 面板。
+
+- 插件：`plugins\file_station`（fstation 包 + web）。一个 HTTP 服务同时提供整机文件浏览和手机上传。
+  服务跑在 WebView2 外壳进程里（守护线程），设置项存 `config.json` 的 `file_station` 段，
+  数据库、缩略图、上传临时分片和日志放 `%APPDATA%\WildCodeToolbox\data\file_station`，不写程序安装目录。
+- 默认端口 **8898**（沿用旧文件站端口，避开旧程序占着的 8787 / 8899）；数据目录独立，不动旧目录里的文件。
+  旧的 `lan_sync` / `file_station` 配置和上传历史会在首次加载时迁移到统一配置（v2）。
+- 访问口径：
+  - 打开「整机浏览」后，手机首页可直接进入「电脑磁盘」浏览各盘文件：预览、下载、新建文件夹；
+    共享文件夹作为快捷入口保留，可逐个设为「只读」或「可上传」。
+  - 写入只允许「默认上传位置」和设为「可上传」的共享文件夹（及其子目录）；
+    整机只读，新建文件夹仅限整机模式下已有目录。
+  - 访问码局域网和外网共用（4–12 位字母或数字）；开启整机浏览时访问码必填，留空会自动生成 6 位数字码。
+- 手机上传：首页「上传到电脑」或多选文件后按 4MB 分片 PUT，支持断点重试、SHA-256 校验、
+  相同内容自动跳过、同名不覆盖（生成 ` (1)`）、上传历史；默认保存到「图片\手机相册」。
+- 详情页（WebView2）：
+  - 顶部状态条 + 本机/局域网地址、浏览范围、外网入口、二维码（按当前局域网 IP 实时生成）；
+  - 服务与访问：监听端口、访问码、整机浏览开关、防火墙按钮、启动/停止、在浏览器打开手机端页面；
+  - 共享文件夹：增删（带缩略图和项目数）、「只读 / 可上传」切换；
+  - 默认上传位置：更换文件夹、打开文件夹；最近上传记录；
+  - 外网访问：`remoteEnabled` 开关、对外地址、隧道名、cloudflared 路径、配置目录；
+    「导入现有外网配置…」选旧程序的 `remote` 目录后，只把 cloudflared 配置与凭据复制到
+    `%APPDATA%\WildCodeToolbox\data\tunnels\file_station\cloudflared`，cloudflared.exe 记录原路径，不把凭据或 56MB 二进制放进仓库/安装包。
+- 隧道由 `modules\tunnel_runner.py` 管理：启动时生成 `config.toolbox.yml` 把回源端口改成本组件当前端口，
+  轮询日志出现 `Registered tunnel connection` 才报成功；退出工具箱时一并停掉隧道。
+- 已知限制：旧文件站（8899）和它的守护任务还在跑时，同一条 Cloudflare 隧道不要两边同时启动（同一隧道指两个端口会互相打架）；本地验证没问题后，停用旧守护任务再在工具箱里启动隧道。
+
+### 产物
+
+| 产物 | 大小 | SHA-256 |
+| --- | --- | --- |
+| `dist\WildCodeToolbox.exe`（便携版） | 41273856 B | `208b7112a162baacac120490abdb25990759aeaece33991086c5e2fd51878969` |
+| `dist\WildCodeToolbox\WildCodeToolbox.exe`（目录版） | 8849544 B | `19f3a7f1d3445664d0ca27af5fc234d9df5b5d098bba749ba09d8913ea979d6f` |
+| `dist\WildCodeToolbox-Setup-3.7.0.0.exe`（安装包） | 30494432 B | `2a623d48d74b8aed587adc4fecc323b1ff25f24279f8bca152bf5bed9cc75a55` |
+
+三个都盖了 `CN=WildCode` 签名，`FileVersion` 3.7.0.0。
+
+发布前已做隐私清理：产物与源码不含本机路径、个人域名和运行期配置；文件站 manifest 的默认 `publicUrl` 为空，外网地址由用户填写或从旧配置导入。组件详情页顶部「配置说明」按钮指向 `plugins/file_station/CONFIG.md`。
+
 ## 9. 常见问题
 
 
@@ -1435,7 +1479,7 @@ Inno 升级只按新清单覆盖，不会主动删掉改名前留下的旧文件
 安装包要再跑一步 `tools\build_installer.py`。
 
 ```bat
-cd /d E:\WorkSpeace\WorkSpeace_Marvis\WinToolbox
+cd /d <项目目录>
 python -m pip install pyinstaller
 python tools\build_exe.py --mode both        :: 便携版 + 目录版
 python tools\build_installer.py              :: 目录版 → 安装包（需要 Inno Setup 6）

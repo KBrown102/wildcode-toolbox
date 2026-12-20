@@ -59,6 +59,9 @@ def base_args():
         "--hidden-import", "clr_loader",
         "--hidden-import", "pythonnet",
         "--hidden-import", "bottle",
+        # 插件是数据打包，代码在运行时按需加载，标准库依赖要手动点名：
+        # lan_sync 的 server.py 用 sqlite3 存上传记录
+        "--hidden-import", "sqlite3",
         # 只用 EdgeChromium，其余 GUI 后端一律挡在门外
         "--exclude-module", "PyQt5",
         "--exclude-module", "PyQt6",

@@ -341,6 +341,14 @@ def status_text(plugin, section):
         if entries:
             return "%s · hosts 已写入 %d 个域名" % (mode, len(entries))
         return "%s · 尚未测速" % mode
+    if kind == "share":
+        manager = _share_manager(plugin.get("id") or "")
+        if manager is not None and getattr(manager, "section", None):
+            try:
+                return manager.status_line()
+            except Exception:  # noqa: BLE001
+                pass
+        return "已启用 · 端口 %s" % section.get("port", "-")
     return "已启用"
 
 
@@ -518,6 +526,36 @@ def _clean_values(plugin, values):
                 clean["refreshMinutes"] = min(720, max(1, int(values.get("refreshMinutes"))))
             except (TypeError, ValueError):
                 problems.append("刷新间隔要填 1~720 的整数分钟")
+    elif pid == "file_station":
+        if "port" in values:
+            try:
+                port = int(values.get("port"))
+            except (TypeError, ValueError):
+                port = -1
+            if not (1024 <= port <= 65535):
+                problems.append("端口要填 1024~65535 的整数")
+            else:
+                clean["port"] = port
+        if "remoteEnabled" in values:
+            clean["remoteEnabled"] = bool(values.get("remoteEnabled"))
+        for key in ("tunnelExe", "tunnelConfigDir", "tunnelName", "publicUrl"):
+            if key in values:
+                clean[key] = str(values.get(key) or "").strip()
+        if "accessCode" in values:
+            code = "".join(str(values.get("accessCode") or "").split())
+            if code and not re.fullmatch(r"[A-Za-z0-9]{4,12}", code):
+                problems.append("访问码用 4–12 位字母或数字")
+            clean["accessCode"] = code
+        if "allowRoot" in values:
+            clean["allowRoot"] = bool(values.get("allowRoot"))
+        if "defaultDest" in values:
+            dest = str(values.get("defaultDest") or "").strip()
+            if not dest:
+                problems.append("默认上传位置不能为空")
+            elif not os.path.isdir(dest):
+                problems.append("默认上传位置不存在：%s" % dest)
+            else:
+                clean["defaultDest"] = dest
     return clean, problems
 
 
@@ -585,6 +623,47 @@ def _open_shelf_window():
     subprocess.Popen(argv, cwd=BASE_DIR, close_fds=True)
 
 
+_SHARE_IDS = ("file_station",)
+FILE_STATION_DOC_URL = "https://github.com/KBrown102/wildcode-toolbox/blob/main/plugins/file_station/CONFIG.md"
+
+
+def _share_manager(plugin_id):
+    plugin = plugins_host.get(plugin_id)
+    if plugin is None or plugin.id not in _SHARE_IDS:
+        return None
+    return plugins_host.create_manager(plugin, None, {})
+
+
+def _apply_share_section(plugin_id, section):
+    manager = _share_manager(plugin_id)
+    if manager is None:
+        return None
+    try:
+        manager.apply(section)
+    except Exception as exc:  # noqa: BLE001
+        manager.last_error = "%s: %s" % (type(exc).__name__, exc)
+    return manager
+
+
+def _apply_share_plugins():
+    config = settings.load_config()
+    for pid in _SHARE_IDS:
+        plugin = plugins_host.get(pid)
+        if plugin is None:
+            continue
+        _apply_share_section(pid, config.get(plugin.section) or {})
+
+
+def _stop_share_plugins():
+    for pid in _SHARE_IDS:
+        try:
+            manager = _share_manager(pid)
+            if manager is not None:
+                manager.stop()
+        except Exception:  # noqa: BLE001
+            pass
+
+
 # ------------------------------------------------------------------ JS API
 class Api(object):
     def __init__(self):
@@ -612,12 +691,25 @@ class Api(object):
         if section is None:
             return {"ok": False, "message": "配置里没有 %s 这一段" % plugin.section}
         section["enabled"] = bool(value)
+        note = ""
+        if plugin_id in _SHARE_IDS:
+            manager = _apply_share_section(plugin_id, section)
+            if manager is not None and value:
+                running = getattr(getattr(manager, "controller", None), "is_running", False)
+                if not running:
+                    section["enabled"] = False
+                    settings.save_config(config)
+                    data = snapshot()
+                    card = next((c for c in data["cards"] if c["id"] == plugin_id), None)
+                    return {"ok": False, "card": card, "count": data["count"],
+                            "message": "启动失败：%s" % (getattr(manager, "last_error", "") or "端口可能被占用")}
+                note = " · " + manager.status_line()
         if not settings.save_config(config):
             return {"ok": False, "message": "无法写入配置文件"}
         data = snapshot()
         card = next((c for c in data["cards"] if c["id"] == plugin_id), None)
         return {"ok": True, "card": card, "count": data["count"],
-                "message": "%s 已%s" % (plugin.name, "启用" if value else "停用")}
+                "message": "%s 已%s%s" % (plugin.name, "启用" if value else "停用", note)}
 
     # ---- 组件详情
     def _plugin_card(self, plugin_id):
@@ -645,6 +737,8 @@ class Api(object):
             "status": status_text(meta, section),
             "values": section,
         }
+        if plugin.id == "file_station":
+            data["docUrl"] = FILE_STATION_DOC_URL
         if plugin.id == "space_watch":
             data["space"] = _space_state()
         elif plugin.id == "shelf":
@@ -658,6 +752,17 @@ class Api(object):
             data["shredder"] = state
             data["status"] = ("右键菜单已注册" if state["installed"]
                              else "右键菜单未注册")
+        elif plugin.id in _SHARE_IDS:
+            manager = _apply_share_section(plugin.id, section)
+            if manager is not None:
+                try:
+                    data["share"] = manager.snapshot()
+                except Exception as exc:  # noqa: BLE001
+                    data["share"] = {"ok": False, "reason": "%s: %s" % (type(exc).__name__, exc)}
+                data["status"] = manager.status_line()
+                err = data["share"].get("error")
+                if err and not data["share"].get("running"):
+                    data["status"] = err
         return data
 
     def plugin_detail(self, plugin_id):
@@ -677,6 +782,18 @@ class Api(object):
         if not isinstance(section, dict):
             section = {}
         config[plugin.section] = section
+        if plugin.id == "file_station":
+            manager = _share_manager(plugin.id)
+            if manager is not None:
+                try:
+                    manager.update_options(
+                        access_code=clean["accessCode"] if "accessCode" in clean else None,
+                        allow_root=clean["allowRoot"] if "allowRoot" in clean else None,
+                        default_dest=clean["defaultDest"] if "defaultDest" in clean else None,
+                    )
+                except Exception as exc:  # noqa: BLE001
+                    message = getattr(exc, "message", "") or str(exc)
+                    return {"ok": False, "reason": message}
         section.update(clean)
         if not settings.save_config(config):
             return {"ok": False, "reason": "无法写入配置文件"}
@@ -689,6 +806,13 @@ class Api(object):
                     note = getattr(manager, "message", "") or ""
                 except Exception as exc:  # noqa: BLE001
                     note = "右键菜单更新失败：%s" % exc
+        elif plugin.id in _SHARE_IDS:
+            manager = _apply_share_section(plugin.id, section)
+            if manager is not None:
+                if section.get("enabled") and not getattr(getattr(manager, "controller", None), "is_running", False):
+                    note = "服务启动失败：%s" % (getattr(manager, "last_error", "") or "端口可能被占用")
+                else:
+                    note = manager.status_line() if section.get("enabled") else ""
         data = self._plugin_detail(plugin_id)
         data["card"] = self._plugin_card(plugin_id)
         data["note"] = note
@@ -764,6 +888,145 @@ class Api(object):
                     note = "右键菜单操作失败：%s" % exc
             return {"ok": True, "shredder": _shredder_state(), "reason": note,
                     "card": self._plugin_card(plugin.id)}
+        if plugin.id in _SHARE_IDS:
+            return self._share_action(plugin, action, payload)
+        return {"ok": False, "reason": "不认识的动作：%s" % action}
+
+    def _share_snapshot(self, manager):
+        try:
+            return manager.snapshot() if manager is not None else {"ok": False, "reason": "组件不可用"}
+        except Exception as exc:  # noqa: BLE001
+            return {"ok": False, "reason": "%s: %s" % (type(exc).__name__, exc)}
+
+    def _share_action(self, plugin, action, payload):
+        manager = _share_manager(plugin.id)
+        if manager is None:
+            return {"ok": False, "reason": "组件管理器不可用"}
+        if action in ("share_refresh", "share_tunnel_status"):
+            return {"ok": True, "share": self._share_snapshot(manager)}
+        if action in ("share_start", "share_stop"):
+            want = action == "share_start"
+            config = settings.load_config()
+            section = config.get(plugin.section)
+            if not isinstance(section, dict):
+                section = {}
+                config[plugin.section] = section
+            section["enabled"] = want
+            settings.save_config(config)
+            manager = _apply_share_section(plugin.id, section) or manager
+            snap = self._share_snapshot(manager)
+            if want and not snap.get("running"):
+                section["enabled"] = False
+                settings.save_config(config)
+                manager.stop()
+                return {"ok": False, "reason": "启动失败：%s" % (snap.get("error") or "端口可能被占用"),
+                        "share": self._share_snapshot(manager), "card": self._plugin_card(plugin.id)}
+            reason = ("服务已启动 · 端口 %s" % snap.get("port")) if want else "服务已停止"
+            return {"ok": True, "reason": reason, "share": snap, "card": self._plugin_card(plugin.id)}
+        if action == "share_choose_dest":
+            picked = self._pick_folder()
+            if not picked.get("ok"):
+                return picked
+            path = picked.get("path") or ""
+            if not path:
+                return {"ok": True, "reason": ""}
+            try:
+                manager.set_default_dest(path)
+            except Exception as exc:  # noqa: BLE001
+                return {"ok": False, "reason": getattr(exc, "message", "") or str(exc)}
+            return {"ok": True, "reason": "默认上传位置已更新", "path": path,
+                    "share": self._share_snapshot(manager)}
+        if action == "share_open_dest":
+            snap = manager.snapshot()
+            path = snap.get("defaultDest") or ""
+            if not path or not os.path.isdir(path):
+                return {"ok": False, "reason": "默认上传位置不存在，先更换一个文件夹"}
+            try:
+                os.startfile(path)
+            except Exception as exc:  # noqa: BLE001
+                return {"ok": False, "reason": str(exc)}
+            return {"ok": True, "reason": "已在资源管理器打开默认上传位置"}
+        if action == "share_open_page":
+            import webbrowser
+            snap = manager.snapshot()
+            local = snap.get("localUrl") or ""
+            if not local:
+                return {"ok": False, "reason": "服务还没启动"}
+            url = local.rstrip("/") + "/"
+            try:
+                webbrowser.open(url)
+            except Exception as exc:  # noqa: BLE001
+                return {"ok": False, "reason": str(exc)}
+            return {"ok": True, "reason": "已在浏览器打开本机页面"}
+        if action == "share_firewall":
+            result = manager.request_firewall()
+            return {"ok": bool(result.get("ok")), "reason": result.get("reason", ""),
+                    "share": self._share_snapshot(manager)}
+        if action in ("share_tunnel_start", "share_tunnel_stop"):
+            result = manager.tunnel_action("start" if action.endswith("start") else "stop")
+            return {"ok": bool(result.get("ok")), "reason": result.get("reason", ""),
+                    "share": self._share_snapshot(manager), "card": self._plugin_card(plugin.id)}
+        if action == "share_import_remote":
+            picked = self._pick_folder()
+            if not picked.get("ok"):
+                return picked
+            source = picked.get("path") or ""
+            if not source:
+                return {"ok": True, "reason": ""}
+            from modules import tunnel_runner
+            config = settings.load_config()
+            section = config.get(plugin.section)
+            if not isinstance(section, dict):
+                section = {}
+                config[plugin.section] = section
+            dest_dir = os.path.join(settings.CONFIG_DIR, "data", "tunnels", plugin.id)
+            try:
+                fields = tunnel_runner.import_remote(
+                    source, dest_dir,
+                    public_url=str(section.get("publicUrl") or ""),
+                    tunnel_name=str(section.get("tunnelName") or ""),
+                )
+            except Exception as exc:  # noqa: BLE001
+                return {"ok": False, "reason": str(exc)}
+            section.update({k: v for k, v in fields.items() if v})
+            settings.save_config(config)
+            manager = _apply_share_section(plugin.id, section) or manager
+            return {"ok": True, "reason": "已导入外网隧道配置（凭据已复制到工具箱数据目录）",
+                    "share": self._share_snapshot(manager)}
+        if action == "folder_add":
+            picked = self._pick_folder()
+            if not picked.get("ok"):
+                return picked
+            path = picked.get("path") or ""
+            if not path:
+                return {"ok": True, "reason": ""}
+            try:
+                manager.add_folder(path, writable=bool(payload.get("writable")))
+            except Exception as exc:  # noqa: BLE001
+                return {"ok": False, "reason": getattr(exc, "message", "") or str(exc)}
+            return {"ok": True, "reason": "已添加共享文件夹", "share": self._share_snapshot(manager),
+                    "card": self._plugin_card(plugin.id)}
+        if action == "folder_remove":
+            try:
+                removed = manager.remove_folder(str(payload.get("id") or ""))
+            except Exception as exc:  # noqa: BLE001
+                return {"ok": False, "reason": str(exc)}
+            return {"ok": bool(removed), "reason": "已移除共享文件夹" if removed else "文件夹不在列表里",
+                    "share": self._share_snapshot(manager), "card": self._plugin_card(plugin.id)}
+        if action == "folder_rename":
+            try:
+                manager.rename_folder(str(payload.get("id") or ""), str(payload.get("name") or ""))
+            except Exception as exc:  # noqa: BLE001
+                return {"ok": False, "reason": getattr(exc, "message", "") or str(exc)}
+            return {"ok": True, "reason": "文件夹名称已更新", "share": self._share_snapshot(manager)}
+        if action == "folder_toggle_write":
+            writable = bool(payload.get("writable"))
+            try:
+                manager.set_folder_writable(str(payload.get("id") or ""), writable)
+            except Exception as exc:  # noqa: BLE001
+                return {"ok": False, "reason": getattr(exc, "message", "") or str(exc)}
+            return {"ok": True, "reason": "已设为可上传" if writable else "已改为只读",
+                    "share": self._share_snapshot(manager), "card": self._plugin_card(plugin.id)}
         return {"ok": False, "reason": "不认识的动作：%s" % action}
 
     def _pick_folder(self):
@@ -1343,6 +1606,10 @@ class Api(object):
             # （4 个线程、0 CPU、hwnd 已 0）。1 秒后兜底硬退，托盘图标由 explorer 回收。
             def _quit():
                 try:
+                    _stop_share_plugins()
+                except Exception:  # noqa: BLE001
+                    pass
+                try:
                     u32.PostMessageW(handle, 0x0010, 0, 0)
                 except Exception:  # noqa: BLE001
                     pass
@@ -1801,6 +2068,7 @@ def main():
         faulthandler.dump_traceback_later(8, repeat=True, file=_dump)
     ensure_background()
     _apply_shredder()
+    _apply_share_plugins()
     api = Api()
     _API = api
     base = serve_webui()
@@ -1880,6 +2148,7 @@ def main():
     try:
         webview.start(func=_diag, gui="edgechromium")
     finally:
+        _stop_share_plugins()
         if tray is not None:
             tray.stop()
 

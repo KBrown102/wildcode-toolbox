@@ -60,6 +60,17 @@
     $('#wd-title').textContent = (data.icon || '') + ' ' + data.name;
     $('#wd-sub').textContent = (data.category ? data.category + ' · ' : '') + (data.summary || '');
     $('#wd-version').textContent = data.version ? 'v' + data.version : '';
+    const docBtn = $('#wd-doc');
+    if (docBtn) {
+      docBtn.hidden = !data.docUrl;
+      docBtn.onclick = data.docUrl ? async () => {
+        try {
+          await rpc('open_url', data.docUrl);
+        } catch (err) {
+          toast('打开配置说明失败：' + (err.message || err), true);
+        }
+      } : null;
+    }
     $('#wd-body').innerHTML = `
       <div class="panel">
         <div class="field" style="justify-content:space-between">
@@ -119,6 +130,34 @@
       const exeName = exePath ? exePath.split(/[\\/]/).pop() : '';
       return `<div class="field"><span class="k" style="min-width:auto">右键菜单</span>
         <span class="note">${sh.installed ? '已注册 · 指向 ' + esc(exeName || '当前程序') : '未注册（打开开关就装上）'}</span></div>`;
+    }
+    if (data.statusKind === 'share') {
+      const s = data.share || {};
+      if (!s.ok) {
+        return `<div class="field"><span class="k" style="min-width:auto">组件状态</span>
+          <span class="note">${esc(s.reason || '读取状态失败')}</span></div>`;
+      }
+      const urls = (s.urls || []).map(item => (typeof item === 'string' ? item : item.url)).filter(Boolean);
+      const tunnel = s.tunnel || {};
+      const qr = s.qr
+        ? `<img src="${s.qr}" alt="手机扫码访问">`
+        : `<span class="empty">${s.running ? '没有局域网地址' : '服务未启动'}</span>`;
+      const tunnelText = tunnel.running
+        ? '外网隧道已连接' : (s.running ? '外网隧道未启动' : '服务未启动');
+      return `<div class="wd-share-hero">
+          <div class="wd-share-qr">${qr}</div>
+          <div class="wd-share-info">
+            <div class="field"><span class="k">本机地址</span>
+              <span class="wd-addr">${esc(s.currentUrl || '—')}</span></div>
+            <div class="field"><span class="k">局域网</span>
+              <span class="wd-addr">${urls.length ? esc(urls.join('  ')) : '未检测到局域网地址'}</span></div>
+            <div class="field"><span class="k">浏览范围</span>
+              <span class="note" style="min-width:auto">${s.allowRoot ? '整机可浏览 + ' : '仅'}共享文件夹${s.defaultDest ? ' · 默认上传到 ' + esc(s.defaultDest) : ''}</span></div>
+            <div class="field"><span class="k">外网入口</span>
+              <span class="wd-addr">${esc(s.publicUrl || '未配置')}</span>
+              <span class="note">${esc(tunnelText)}</span></div>
+          </div>
+        </div>`;
     }
     return '';
   }
@@ -199,6 +238,9 @@
         </div>
       </div>`;
     }
+    if (data.statusKind === 'share') {
+      return fileStationPanels(data);
+    }
     if (data.statusKind === 'accel') {
       const v = data.values || {};
       const a = data.accel || {};
@@ -253,6 +295,142 @@
     return '';
   }
 
+  function fmtSize(value) {
+    const n = Number(value || 0);
+    if (n >= 1024 * 1024 * 1024) return (n / 1073741824).toFixed(2) + ' GB';
+    if (n >= 1024 * 1024) return (n / 1048576).toFixed(1) + ' MB';
+    if (n >= 1024) return (n / 1024).toFixed(1) + ' KB';
+    return n + ' B';
+  }
+
+  function fmtTime(ts) {
+    const n = Number(ts || 0);
+    if (!n) return '';
+    const date = new Date(n * 1000);
+    const pad = value => String(value).padStart(2, '0');
+    return `${date.getMonth() + 1}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  }
+
+  function shareServiceButtons(s) {
+    return `${s.running
+      ? '<button class="btn ghost" data-act="share_stop">停止服务</button>'
+      : '<button class="btn primary" data-act="share_start">启动服务</button>'}
+      <button class="btn" data-act="share_open_page">在浏览器打开页面</button>`;
+  }
+
+  function shareTunnelPanel(data) {
+    const v = data.values || {};
+    const s = data.share || {};
+    const t = s.tunnel || {};
+    const ready = !!(v.tunnelExe && v.tunnelConfigDir);
+    const tunnelNote = t.running ? '外网隧道正在运行' : (ready ? '已导入隧道配置，未启动' : '还没导入隧道配置');
+    return `
+    <div class="panel">
+      <h3>外网访问</h3>
+      <div class="field"><span class="k">外网访问</span>
+        <div class="switch ${v.remoteEnabled ? 'on' : ''}" id="wd-remote" role="switch"
+             aria-checked="${!!v.remoteEnabled}"></div>
+        <span class="note">${esc(tunnelNote)}</span></div>
+      <p class="note">外网和局域网共用上面设置的访问码；整机可浏览时访问码必须设置。</p>
+      <div class="field"><span class="k">对外地址</span>
+        <input class="input" id="wd-publicUrl" value="${esc(v.publicUrl || '')}"></div>
+      <div class="field"><span class="k">隧道名</span>
+        <input class="input" id="wd-tunnelName" value="${esc(v.tunnelName || '')}" style="max-width:180px">
+        <span class="k" style="min-width:auto">cloudflared</span>
+        <input class="input" id="wd-tunnelExe" value="${esc(v.tunnelExe || '')}" placeholder="cloudflared.exe 路径"></div>
+      <div class="field"><span class="k">配置目录</span>
+        <input class="input" id="wd-tunnelConfigDir" value="${esc(v.tunnelConfigDir || '')}"
+               placeholder="含 config.yml 与凭据的目录"></div>
+      <div class="row-actions">
+        <button class="btn" data-act="share_import_remote">导入现有外网配置…</button>
+        <button class="btn ghost" data-act="share_tunnel_start" ${(!v.remoteEnabled || !ready) ? 'disabled' : ''}>启动外网隧道</button>
+        <button class="btn ghost" data-act="share_tunnel_stop" ${t.running ? '' : 'disabled'}>停止外网隧道</button>
+      </div>
+      <p class="note">旧文件站（8899）和它的守护任务还在跑时，别同时启动两条隧道，同一个域名会互相打架。
+        本地验证没问题后，改由组件接管隧道，再停用旧守护任务。</p>
+    </div>`;
+  }
+
+  function fileStationPanels(data) {
+    const v = data.values || {};
+    const s = data.share || {};
+    const folders = s.folders || [];
+    const folderRows = folders.length
+      ? folders.map(item => `
+          <div class="wd-folder-row">
+            <div class="wd-share-main">
+              <div class="name">${esc(item.name || '')}
+                <span class="wd-tag ${item.writable ? 'writable' : ''}">${item.writable ? '可上传' : '只读'}</span>
+                <span class="note">${item.exists === false ? '目录不存在' : ((item.count == null ? '' : item.count + ' 项'))}</span></div>
+              <div class="wd-addr" title="${esc(item.path || '')}">${esc(item.path || '')}</div>
+            </div>
+            <div class="wd-row-actions">
+              <button class="btn sm ${item.writable ? 'ghost' : ''}" data-folder-write="${esc(item.id)}"
+                      data-writable="${item.writable ? '0' : '1'}">${item.writable ? '改为只读' : '设为可上传'}</button>
+              <button class="btn sm ghost" data-folder-del="${esc(item.id)}">移除</button>
+            </div>
+          </div>`).join('')
+      : '<div class="item"><span class="path" style="color:var(--ink-3)">还没有快捷共享文件夹，点下面按钮添加</span></div>';
+    const history = s.history || [];
+    const historyRows = history.length
+      ? history.map(item => `
+          <div class="wd-folder-row">
+            <div class="wd-share-main">
+              <div class="name">${esc(item.name || '未命名文件')}</div>
+              <div class="wd-addr" title="${esc(item.path || '')}">${esc(fmtSize(item.size))}${item.device ? ' · ' + esc(item.device) : ''}${item.time ? ' · ' + esc(fmtTime(item.time)) : ''}</div>
+            </div>
+            <span class="note">${item.status === 'done' ? '已保存' : (item.status === 'duplicate' ? '已存在，跳过' : '失败')}</span>
+          </div>`).join('')
+      : '<div class="item"><span class="path" style="color:var(--ink-3)">还没有上传记录</span></div>';
+    return `
+    <div class="panel">
+      <h3>服务与访问</h3>
+      <div class="field"><span class="k">监听端口</span>
+        <input class="input" id="wd-port" type="number" min="1024" max="65535"
+               value="${esc(v.port == null ? 8898 : v.port)}" style="max-width:104px">
+        <span class="note">默认 8898，避开旧文件站的 8899</span></div>
+      <div class="field"><span class="k">访问码</span>
+        <input class="input" id="wd-accessCode" placeholder="4–12 位字母或数字"
+               value="${esc(s.accessCode || '')}" style="max-width:200px">
+        <span class="note">4–12 位字母或数字，局域网和外网共用；整机可浏览时必须设置</span></div>
+      <div class="field"><span class="k">整机浏览</span>
+        <div class="switch ${s.allowRoot ? 'on' : ''}" id="wd-allowRoot" role="switch"
+             aria-checked="${!!s.allowRoot}"></div>
+        <span class="note">打开后手机能看到电脑磁盘（可新建文件夹）；关掉后只显示共享文件夹</span></div>
+      <div class="field"><span class="k">防火墙</span>
+        <span class="note">${s.running ? '需要时点右侧按钮放行 TCP ' + s.port + '（专用/域网络）' : '启动后可放行防火墙'}</span>
+        <button class="btn sm ghost" data-act="share_firewall">放行防火墙</button></div>
+      <div class="row-actions">
+        ${shareServiceButtons(s)}
+        <button class="btn ghost" data-act="save">保存并应用</button>
+      </div>
+    </div>
+    <div class="panel">
+      <h3>共享文件夹</h3>
+      <div class="items">${folderRows}</div>
+      <div class="row-actions">
+        <button class="btn sm" data-act="folder_add">添加文件夹…</button>
+        <span class="note">只读的只能浏览下载；设为「可上传」后手机可以往里面传文件</span>
+      </div>
+    </div>
+    <div class="panel">
+      <h3>默认上传位置</h3>
+      <div class="field"><span class="k">保存到</span>
+        <span class="wd-addr" title="${esc(s.defaultDest || '')}">${esc(s.defaultDest || '未设置')}</span></div>
+      <p class="note">${s.defaultDestExists === false ? '这个文件夹不存在，重新选一个。'
+        : '手机点「上传到电脑」时默认传进这里；同名文件不覆盖，相同内容自动跳过。'}</p>
+      <div class="row-actions">
+        <button class="btn" data-act="share_choose_dest">更换文件夹…</button>
+        <button class="btn ghost" data-act="share_open_dest">打开文件夹</button>
+      </div>
+    </div>
+    ${shareTunnelPanel(data)}
+    <div class="panel">
+      <h3>最近上传</h3>
+      <div class="items">${historyRows}</div>
+    </div>`;
+  }
+
   /* ------------------------------------------------------------ 交互 */
   function bind(data) {
     const sw = $('#wd-switch');
@@ -265,6 +443,39 @@
     document.querySelectorAll('#wd-body [data-root-del]').forEach(node => {
       node.addEventListener('click', () => removeRoot(data, Number(node.dataset.rootDel)));
     });
+
+    if (data.statusKind === 'share') {
+      const remote = $('#wd-remote');
+      if (remote) remote.addEventListener('click', () => {
+        const next = !remote.classList.contains('on');
+        remote.classList.toggle('on', next);
+        remote.setAttribute('aria-checked', String(next));
+      });
+      const allowRoot = $('#wd-allowRoot');
+      if (allowRoot) allowRoot.addEventListener('click', () => {
+        const next = !allowRoot.classList.contains('on');
+        allowRoot.classList.toggle('on', next);
+        allowRoot.setAttribute('aria-checked', String(next));
+      });
+      document.querySelectorAll('#wd-body [data-folder-del]').forEach(node => {
+        node.addEventListener('click', () => removeFolder(data, node.dataset.folderDel));
+      });
+      document.querySelectorAll('#wd-body [data-folder-write]').forEach(node => {
+        node.addEventListener('click', async () => {
+          const fid = node.dataset.folderWrite;
+          const writable = node.dataset.writable === '1';
+          if (writable) {
+            const ok = await confirm({
+              title: '设为可上传',
+              body: '手机端可以往这个共享文件夹里传文件、新建子文件夹。只放宽上传权限，不会动已有文件。',
+              ok: '设为可上传',
+            });
+            if (!ok) return;
+          }
+          await runShareAction(data, 'folder_toggle_write', { id: fid, writable });
+        });
+      });
+    }
 
     if (data.statusKind === 'accel') {
       const testBtn = document.querySelector('#wd-body [data-act="test"]');
@@ -309,7 +520,7 @@
       current = result;
       setStatusLine(result.status);
       toast(result.message || '已保存');
-      if (data.id === 'shredder') render(result);
+      if (data.id === 'shredder' || data.statusKind === 'share') render(result);
     } catch (err) {
       node.classList.toggle('on', !next);
       node.setAttribute('aria-checked', String(!next));
@@ -336,6 +547,22 @@
       values.refreshMinutes = $('#wd-refresh').value;
       const picked = document.querySelector('#wd-body .choice.on');
       values.mode = picked ? picked.dataset.mode : 'direct';
+    } else if (data.statusKind === 'share') {
+      const port = $('#wd-port');
+      if (port) values.port = port.value;
+      const remote = $('#wd-remote');
+      values.remoteEnabled = !!(remote && remote.classList.contains('on'));
+      const pubUrl = $('#wd-publicUrl');
+      if (pubUrl) {
+        values.publicUrl = pubUrl.value;
+        values.tunnelName = $('#wd-tunnelName').value;
+        values.tunnelExe = $('#wd-tunnelExe').value;
+        values.tunnelConfigDir = $('#wd-tunnelConfigDir').value;
+      }
+      const code = $('#wd-accessCode');
+      if (code) values.accessCode = code.value;
+      const allowRoot = $('#wd-allowRoot');
+      if (allowRoot) values.allowRoot = allowRoot.classList.contains('on');
     }
     return values;
   }
@@ -471,6 +698,15 @@
       }
       return;
     }
+    if (data.statusKind === 'share') {
+      const shareActs = ['share_start', 'share_stop', 'share_open_page', 'share_choose_dest',
+        'share_open_dest', 'share_firewall', 'share_tunnel_start', 'share_tunnel_stop',
+        'share_import_remote', 'folder_add', 'folder_toggle_write'];
+      if (shareActs.includes(action)) {
+        await runShareAction(data, action);
+        return;
+      }
+    }
     if (action === 'menu_install' || action === 'menu_remove') {
       try {
         const result = await rpc('plugin_action', data.id, action);
@@ -513,6 +749,46 @@
     if (index < 0 || index >= roots.length) return;
     roots.splice(index, 1);
     await saveValues(data, { roots });
+  }
+
+  async function reloadDetail(id) {
+    try {
+      const fresh = await rpc('plugin_detail', id);
+      if (fresh && fresh.ok) {
+        current = fresh;
+        render(fresh);
+        return fresh;
+      }
+    } catch (err) { /* 忽略，下面 toast 会报具体动作错误 */ }
+    return null;
+  }
+
+  async function runShareAction(data, action, payload) {
+    let result;
+    try {
+      result = await rpc('plugin_action', data.id, action, payload || {});
+    } catch (err) {
+      toast('操作失败：' + (err.message || err), true);
+      return;
+    }
+    if (!result || !result.ok) {
+      if (result && result.share) await reloadDetail(data.id);
+      toast((result && result.reason) || '操作失败', true);
+      return;
+    }
+    await reloadDetail(data.id);
+    toast(result.reason || '已完成');
+  }
+
+  async function removeFolder(data, fid) {
+    if (!fid) return;
+    const ok = await confirm({
+      title: '移除共享文件夹',
+      body: '只是从文件站列表里移除，不会删除文件夹和里面的文件；手机上刷新后就看不到了。',
+      ok: '移除', danger: true,
+    });
+    if (!ok) return;
+    await runShareAction(data, 'folder_remove', { id: fid });
   }
 
   /* ------------------------------------------------------------ 测速轮询 */
