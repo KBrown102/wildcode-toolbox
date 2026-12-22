@@ -105,17 +105,12 @@ def _message(title, text, flags=0x10):
 
 def _activate_existing():
     """把已经在跑的窗口提到前面；找不到窗口返回 False。"""
-    u32 = ctypes.windll.user32
-    hwnd = u32.FindWindowW(None, WINDOW_TITLE)
+    from modules import main_window
+    hwnd = main_window.find_window_by_title(WINDOW_TITLE)
     if not hwnd:
         return False
     try:
-        if u32.IsIconic(hwnd):
-            u32.ShowWindow(hwnd, 9)      # SW_RESTORE，最小化后恢复
-        else:
-            u32.ShowWindow(hwnd, 5)      # SW_SHOW，最大化时不要去动尺寸
-        u32.SetForegroundWindow(hwnd)
-        return True
+        return main_window.show_window(hwnd)
     except Exception:  # noqa: BLE001
         return False
 
@@ -175,19 +170,28 @@ def _run():
         if not app_id.strip():
             _message("缺少组件 id", "用法：WildCodeToolbox.exe --app <组件 id>", 0x30)
             return 2
+        from modules import plugins_host
+        plugin = plugins_host.get(app_id.strip())
+        if plugin is not None and getattr(plugin, "web_app", False):
+            from gui.web_single import run as run_web_single
+            return run_web_single(plugin.id)
         from gui.single_app import run as run_single
         return run_single(app_id.strip())
 
     # 进程单例锁：已有实例在运行时，唤起它并直接退出，不再开第二个窗口。
-    # 8 秒等待窗口用于“以管理员身份重启”的交接期——旧实例正在退出、
+    # 先唤起并等对面回执（毫秒级）；等不到回执说明对面正在退出交接
+    # （重启自己、刚点了退出），再按老办法等它让出互斥体——旧实例退出、
     # 单例锁尚未释放，此时不能把自己的前任当成重复实例而退出。
     from modules.single_instance import SingleInstance
 
     instance = SingleInstance()
-    if not instance.acquire(timeout=8.0):
-        if not instance.notify_existing() and not _activate_existing():
-            _notify_already_running(instance.foreign)
-        return 0
+    if not instance.acquire(timeout=0.0):
+        if instance.poke_existing():
+            return 0
+        if not instance.acquire(timeout=8.0):
+            if not instance.notify_existing() and not _activate_existing():
+                _notify_already_running(instance.foreign)
+            return 0
 
     try:
         from modules import autostart

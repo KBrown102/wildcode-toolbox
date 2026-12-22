@@ -108,6 +108,15 @@ function showMenu(x, y, items) {
   const close = event => {
     if (!menu.contains(event.target)) { menu.remove(); document.removeEventListener('mousedown', close); }
   };
+  const onKey = event => {
+    if (event.key !== 'Escape') return;
+    // 菜单吃掉这次 Esc，别再往上冒给「返回组件列表」那一层
+    event.stopPropagation();
+    menu.remove();
+    document.removeEventListener('keydown', onKey);
+    document.removeEventListener('mousedown', close);
+  };
+  document.addEventListener('keydown', onKey);
   setTimeout(() => document.addEventListener('mousedown', close), 0);
 }
 
@@ -303,14 +312,14 @@ function renderCards() {
           <span class="card-name">${esc(card.name)}</span>
           ${card.category ? `<span class="card-cat">· ${esc(card.category)}</span>` : ''}
         </div>
-        <div class="switch${card.enabled ? ' on' : ''}" role="switch"
-             aria-checked="${card.enabled}" title="启用 / 停用"></div>
+        ${card.alwaysOn ? '' : `<div class="switch${card.enabled ? ' on' : ''}" role="switch"
+             aria-checked="${card.enabled}" title="启用 / 停用"></div>`}
       </div>
       <div class="card-desc">${esc(card.summary)}</div>
       <div class="card-foot">
         <i class="led"></i>
         <span class="status-text">${esc(card.status)}</span>
-        <span class="open">打开配置</span>
+        <span class="open">${card.alwaysOn ? '打开' : '打开配置'}</span>
       </div>
     </div>`).join('');
   $('#count').textContent = state.count;
@@ -321,8 +330,10 @@ function updateCard(card) {
   if (!node) { renderCards(); return; }
   node.classList.toggle('on', card.enabled);
   const sw = $('.switch', node);
-  sw.classList.toggle('on', card.enabled);
-  sw.setAttribute('aria-checked', card.enabled);
+  if (sw) {
+    sw.classList.toggle('on', card.enabled);
+    sw.setAttribute('aria-checked', card.enabled);
+  }
   $('.status-text', node).textContent = card.status;
 }
 

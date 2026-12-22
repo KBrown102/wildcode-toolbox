@@ -14,6 +14,7 @@ import json
 import mimetypes
 import os
 import re
+import secrets
 import shutil
 import socket
 import socketserver
@@ -35,8 +36,8 @@ from PIL import Image  # noqa: E402
 
 from modules import (  # noqa: E402
     app_uninstaller, appinfo, autostart, common, disk_cleaner, icon_extract,
-    memory_cleaner, net_accel, plugins_host, process_manager, settings,
-    shell_menu, space_monitor, startup_manager, updater,
+    main_window, memory_cleaner, net_accel, plugins_host, process_manager,
+    settings, shell_menu, space_monitor, startup_manager, updater,
 )
 
 
@@ -320,6 +321,9 @@ def status_text(plugin, section):
     所以这里不写"运行中"。
     """
     enabled = bool(section.get("enabled", False))
+    if plugin.get("statusKind") == "folder":
+        # 这个组件没有后台、也没有开关，别用"已停用"误导人
+        return "随手打开，不常驻后台"
     if not enabled:
         return "已停用（开关已关闭）"
     kind = plugin.get("statusKind") or "generic"
@@ -362,6 +366,8 @@ def snapshot():
         section = config.get(plugin["section"]) or {}
         enabled = bool(section.get("enabled", False))
         status = status_text(plugin, section)
+        if plugin.get("alwaysOn"):
+            enabled = True
         if plugin["id"] == "shredder":
             # 粉碎组件的开关就是注册表里那条右键菜单，以真实状态为准
             installed = _shredder_state()["installed"]
@@ -376,6 +382,7 @@ def snapshot():
             "summary": plugin["summary"] or "（没有声明简介）",
             "detail": plugin["detail"],
             "enabled": enabled,
+            "alwaysOn": bool(plugin.get("alwaysOn")),
             "status": status,
         })
     app_conf = config.get("app") or {}
@@ -664,6 +671,72 @@ def _stop_share_plugins():
             pass
 
 
+# ------------------------------------------------------------------ 文件夹组件
+_FOLDER_ID = "folder"
+# 原始字节的读取令牌：页面里的 URL 里带着它，别的网页猜不到
+FOLDER_RAW_TOKEN = secrets.token_hex(16)
+FOLDER_DOC_URL = "https://github.com/KBrown102/wildcode-toolbox/blob/main/plugins/folder/README.md"
+FOLDER_SAVE_KEYS = ("bookmarks", "places", "tabs", "activeTab", "previewOpen",
+                    "sortBy", "sortDesc", "showHidden")
+FOLDER_PLACE_KEYS = ("desktop", "downloads", "documents", "pictures", "music",
+                     "videos", "home")
+
+
+def _folder_manager():
+    plugin = plugins_host.get(_FOLDER_ID)
+    if plugin is None:
+        return None
+    try:
+        return plugins_host.create_manager(plugin, None, {})
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _folder_raw_url(path):
+    return "/folder_raw?p=%s&t=%s" % (urllib.parse.quote(path, safe=""), FOLDER_RAW_TOKEN)
+
+
+def _folder_values(section):
+    """把配置里的值过一遍，坏值退回默认，前端不用再防。"""
+    bookmarks = []
+    for item in section.get("bookmarks") or []:
+        if not isinstance(item, dict):
+            continue
+        path = str(item.get("path") or "").strip()
+        if not path:
+            continue
+        name = str(item.get("name") or "").strip() or os.path.basename(path.rstrip("\\")) or path
+        bookmarks.append({"name": name, "path": path})
+    tabs = [str(item) for item in (section.get("tabs") or []) if str(item or "").strip()]
+    places = []
+    for item in section.get("places") or []:
+        if isinstance(item, str) and item in FOLDER_PLACE_KEYS:
+            places.append(item)
+        elif isinstance(item, dict) and str(item.get("path") or "").strip():
+            places.append({
+                "name": str(item.get("name") or "").strip(),
+                "path": str(item.get("path") or "").strip(),
+            })
+    active = section.get("activeTab", 0)
+    try:
+        active = max(0, int(active))
+    except (TypeError, ValueError):
+        active = 0
+    sort_by = str(section.get("sortBy") or "name")
+    if sort_by not in ("name", "mtime", "size"):
+        sort_by = "name"
+    return {
+        "bookmarks": bookmarks,
+        "places": places,
+        "tabs": tabs,
+        "activeTab": active,
+        "previewOpen": bool(section.get("previewOpen", True)),
+        "sortBy": sort_by,
+        "sortDesc": bool(section.get("sortDesc", False)),
+        "showHidden": bool(section.get("showHidden", False)),
+    }
+
+
 # ------------------------------------------------------------------ JS API
 class Api(object):
     def __init__(self):
@@ -739,6 +812,19 @@ class Api(object):
         }
         if plugin.id == "file_station":
             data["docUrl"] = FILE_STATION_DOC_URL
+        if plugin.id == _FOLDER_ID:
+            manager = _folder_manager()
+            values = _folder_values(section)
+            data["docUrl"] = FOLDER_DOC_URL
+            data["values"] = values
+            data["token"] = FOLDER_RAW_TOKEN
+            data["alwaysOn"] = True
+            data["status"] = "随手打开，不常驻后台"
+            try:
+                data["folder"] = (manager.state(values) if manager is not None
+                                  else {"ok": False, "reason": "文件夹组件没装上"})
+            except Exception as exc:  # noqa: BLE001
+                data["folder"] = {"ok": False, "reason": "%s: %s" % (type(exc).__name__, exc)}
         if plugin.id == "space_watch":
             data["space"] = _space_state()
         elif plugin.id == "shelf":
@@ -825,6 +911,8 @@ class Api(object):
             return {"ok": False, "reason": "没有这个组件：%s" % plugin_id}
         action = str(action or "")
         payload = payload or {}
+        if plugin.id == _FOLDER_ID:
+            return self._folder_action(plugin, action, payload)
         if action == "space_check":
             return {"ok": True, "space": _space_state()}
         if action == "shelf_add_root":
@@ -891,6 +979,71 @@ class Api(object):
         if plugin.id in _SHARE_IDS:
             return self._share_action(plugin, action, payload)
         return {"ok": False, "reason": "不认识的动作：%s" % action}
+
+    def _folder_action(self, plugin, action, payload):
+        manager = _folder_manager()
+        if manager is None:
+            return {"ok": False, "reason": "文件夹组件没装上"}
+        path = str(payload.get("path") or "")
+        if action == "folder_state":
+            section = settings.load_config().get(plugin.section) or {}
+            values = _folder_values(section)
+            return {"ok": True, "folder": manager.state(values), "values": values,
+                    "token": FOLDER_RAW_TOKEN}
+        if action == "folder_list":
+            try:
+                return manager.list_dir(
+                    path,
+                    show_hidden=bool(payload.get("showHidden")),
+                    sort_by=str(payload.get("sortBy") or "name"),
+                    sort_desc=bool(payload.get("sortDesc")),
+                )
+            except Exception as exc:  # noqa: BLE001
+                return {"ok": False, "reason": "%s: %s" % (type(exc).__name__, exc), "path": path}
+        if action == "folder_preview":
+            try:
+                result = manager.preview(path)
+            except Exception as exc:  # noqa: BLE001
+                return {"ok": False, "reason": "%s: %s" % (type(exc).__name__, exc)}
+            if result.get("ok") and result.pop("raw", False):
+                target = (result.get("info") or {}).get("path") or path
+                result["url"] = _folder_raw_url(target)
+            return result
+        if action == "folder_open":
+            return manager.open_path(path)
+        if action == "folder_reveal":
+            return manager.reveal(path)
+        if action == "folder_copy":
+            result = manager.copy_path(path)
+            result["reason"] = "路径已复制" if result.get("ok") else "写剪贴板失败"
+            return result
+        if action == "folder_mkdir":
+            result = manager.mkdir(path, str(payload.get("name") or ""))
+            if result.get("ok"):
+                result["reason"] = "文件夹建好了"
+            return result
+        if action == "folder_info":
+            return manager.info(path)
+        if action == "folder_save":
+            return self._folder_save(plugin, payload)
+        if action == "folder_pick":
+            return self._pick_folder()
+        return {"ok": False, "reason": "不认识的动作：%s" % action}
+
+    def _folder_save(self, plugin, payload):
+        """只收白名单里的字段，写进配置就当恢复现场用。"""
+        config = settings.load_config()
+        section = config.get(plugin.section)
+        if not isinstance(section, dict):
+            section = {}
+        config[plugin.section] = section
+        incoming = {key: payload[key] for key in FOLDER_SAVE_KEYS if key in payload}
+        values = _folder_values(dict(section, **incoming))
+        section.update(values)
+        section["enabled"] = True
+        if not settings.save_config(config):
+            return {"ok": False, "reason": "无法写入配置文件"}
+        return {"ok": True, "values": values}
 
     def _share_snapshot(self, manager):
         try:
@@ -1456,7 +1609,7 @@ class Api(object):
             cwd = BASE_DIR
         threading.Timer(1.0, lambda: subprocess.Popen(
             cmd, cwd=cwd, creationflags=0x00000008)).start()
-        hwnd = u32.FindWindowW(None, WINDOW_TITLE) or 0
+        hwnd = main_window.find_main_window() or 0
         if hwnd:
             threading.Timer(1.4, lambda: u32.PostMessageW(wintypes.HWND(hwnd), 0x0010, 0, 0)).start()
         return True
@@ -1547,7 +1700,7 @@ class Api(object):
         started, message = updater.install(path)
         if not started:
             return {"ok": False, "reason": message}
-        hwnd = u32.FindWindowW(None, WINDOW_TITLE) or 0
+        hwnd = main_window.find_main_window() or 0
         if hwnd:
             threading.Timer(0.6, lambda: u32.PostMessageW(wintypes.HWND(hwnd), 0x0010, 0, 0)).start()
         return {"ok": True, "reason": ""}
@@ -1558,7 +1711,7 @@ class Api(object):
         return True
 
     def _hwnd(self):
-        return u32.FindWindowW(None, WINDOW_TITLE) or 0
+        return main_window.find_main_window() or 0
 
     # ---- 调试
     def log(self, text):
@@ -1679,7 +1832,7 @@ class TitleDrag(object):
         WebView2 恢复后只剩窗口底色、页面整块不画（实测），
         把宽度顶 1px 再撤回，Form 收到 resize 就会重绘。
         """
-        hwnd = u32.FindWindowW(None, WINDOW_TITLE) or 0
+        hwnd = main_window.find_main_window() or 0
         if not hwnd:
             return
         iconic = bool(u32.IsIconic(wintypes.HWND(hwnd)))
@@ -1716,7 +1869,7 @@ class TitleDrag(object):
             if not u32.GetCursorPos(ctypes.byref(point)):
                 continue
             if not holding:
-                hwnd = u32.FindWindowW(None, WINDOW_TITLE) or 0
+                hwnd = main_window.find_main_window() or 0
                 if not hwnd:
                     continue
                 # 鼠标压在别的窗口上时，那条带子也可能落在我们头顶，
@@ -1789,6 +1942,10 @@ class _QuietHandler(http.server.SimpleHTTPRequestHandler):
         # HTML 背景里引用的 css/js/图片，从用户那个 html 所在目录读
         if self.path.split("?")[0].startswith("/_bgasset/"):
             self._send_asset()
+            return
+        # 文件夹组件的预览：图片 / PDF / 音视频按原文件流出去
+        if self.path.split("?")[0].startswith("/folder_raw"):
+            self._send_raw()
             return
         super().do_GET()
 
@@ -1903,6 +2060,75 @@ class _QuietHandler(http.server.SimpleHTTPRequestHandler):
         except OSError:
             pass
 
+    def _send_raw(self):
+        """文件夹组件的原始字节流（预览用）。
+
+        路径和令牌都从 query 里拿：令牌是本进程随机生成的，页面里的 URL 带着它，
+        别的网页猜不到，也不会因为开着本地端口就被外面顺手读文件。
+        """
+        query = urllib.parse.parse_qs(self.path.split("?", 1)[1] if "?" in self.path else "")
+        if (query.get("t") or [""])[0] != FOLDER_RAW_TOKEN:
+            self.send_error(403)
+            return
+        raw = (query.get("p") or [""])[0]
+        if not raw:
+            self.send_error(404)
+            return
+        path = os.path.abspath(raw)
+        if not os.path.isfile(path):
+            self.send_error(404)
+            return
+        try:
+            size = os.path.getsize(path)
+        except OSError:
+            self.send_error(404)
+            return
+        if size <= 0:
+            self.send_error(404)
+            return
+
+        ctype = mimetypes.guess_type(path)[0] or "application/octet-stream"
+        start, end, partial = 0, size - 1, False
+        match = re.match(r"bytes=(\d*)-(\d*)", (self.headers.get("Range") or "").strip())
+        if match:
+            first, last = match.group(1), match.group(2)
+            if first:
+                start = int(first)
+                end = int(last) if last else size - 1
+            elif last:
+                start = max(0, size - int(last))
+            if start >= size or start > end:
+                self.send_response(416)
+                self.send_header("Content-Range", "bytes */%d" % size)
+                self.end_headers()
+                return
+            end = min(end, size - 1)
+            partial = True
+        try:
+            with open(path, "rb") as handle:
+                handle.seek(start)
+                remain = end - start + 1
+                self.send_response(206 if partial else 200)
+                self.send_header("Content-Type", ctype)
+                self.send_header("Accept-Ranges", "bytes")
+                self.send_header("Content-Length", str(remain))
+                self.send_header("X-Content-Type-Options", "nosniff")
+                self.send_header("Content-Disposition", "inline")
+                if ctype in ("text/html", "image/svg+xml"):
+                    # 本地文件不在这里执行脚本，只当图看
+                    self.send_header("Content-Security-Policy", "sandbox; default-src 'none'")
+                if partial:
+                    self.send_header("Content-Range", "bytes %d-%d/%d" % (start, end, size))
+                self.end_headers()
+                while remain > 0:
+                    chunk = handle.read(min(65536, remain))
+                    if not chunk:
+                        break
+                    self.wfile.write(chunk)
+                    remain -= len(chunk)
+        except OSError:
+            pass
+
     def do_POST(self):
         if not self.path.startswith("/rpc/"):
             self.send_error(404)
@@ -1989,7 +2215,7 @@ def serve_webui():
 
 def _window_hwnd():
     try:
-        return u32.FindWindowW(None, WINDOW_TITLE) or 0
+        return main_window.find_main_window() or 0
     except Exception:  # noqa: BLE001
         return 0
 
@@ -2009,11 +2235,7 @@ def start_tray():
         return None
 
     def show():
-        hwnd = _window_hwnd()
-        if not hwnd:
-            return
-        u32.ShowWindow(hwnd, 9 if u32.IsIconic(hwnd) else 5)
-        u32.SetForegroundWindow(hwnd)
+        main_window.show_window(_window_hwnd())
 
     def hide():
         hwnd = _window_hwnd()
@@ -2060,26 +2282,53 @@ def start_tray():
         return None
 
 
-def main():
+def _message(title, text):
+    """独立窗启动失败时的兜底提示（没有主窗可以挂 toast）。"""
+    try:
+        ctypes.windll.user32.MessageBoxW(None, str(text), str(title), 0x40)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def main(solo_app=None):
+    """主窗；solo_app 有值时只跑那一个组件的独立窗（--app <id> 且 manifest 写了 webApp）。
+
+    独立窗照样是这一套外壳：同一个页面、同一批 RPC，只是藏掉导航、钉死在组件页，
+    品牌位写清「WildCode」，拆出去用也不会变成个来路不明的程序。
+    """
     global _API
     if os.environ.get("WT_DUMP"):
         import faulthandler
         _dump = open(os.path.join(RUNTIME_DIR, "_dump.txt"), "w", encoding="utf-8")
         faulthandler.dump_traceback_later(8, repeat=True, file=_dump)
+    solo = (solo_app or "").strip()
+    plugin = plugins_host.get(solo) if solo else None
+    if solo and plugin is None:
+        _message("找不到组件", "没有这个组件：%s" % solo)
+        return 2
+
     ensure_background()
-    _apply_shredder()
-    _apply_share_plugins()
+    if not solo:
+        _apply_shredder()
+        _apply_share_plugins()
     api = Api()
     _API = api
     base = serve_webui()
     start_page = (os.environ.get("WT_PAGE") or "").strip()
-    page_url = base + "/index.html" + ("?page=" + start_page if start_page else "")
+    if solo:
+        page_url = base + "/index.html?solo=" + urllib.parse.quote(plugin.id)
+        title = "%s · %s" % (plugin.name, WINDOW_TITLE)
+        width, height, min_size = 1240, 800, (1000, 640)
+    else:
+        page_url = base + "/index.html" + ("?page=" + start_page if start_page else "")
+        title = os.environ.get("WT_TITLE") or WINDOW_TITLE
+        width, height, min_size = 1180, 760, (960, 620)
     window = webview.create_window(
-        os.environ.get("WT_TITLE") or WINDOW_TITLE,
+        title,
         url=page_url,
-        width=1180,
-        height=760,
-        min_size=(960, 620),
+        width=width,
+        height=height,
+        min_size=min_size,
         frameless=True,
         easy_drag=False,
         background_color="#0b0e11",
@@ -2088,7 +2337,17 @@ def main():
     api.window = window
     drag = TitleDrag(slot=76)
     drag.start()
-    tray = start_tray()
+    # 独立窗不进托盘：关掉就是关掉，免得用户找不到藏在托盘里的第二个自己
+    tray = None if solo else start_tray()
+
+    # 第二个实例被单例锁挡下时会置位唤起事件，这里接住把窗口叫回来
+    try:
+        from modules.single_instance import SingleInstance
+        watcher = SingleInstance(
+            app_id=("WildCodeToolbox.App.%s" % plugin.id) if solo else None)
+        watcher.watch(lambda: main_window.show_window(main_window.find_main_window()))
+    except Exception:  # noqa: BLE001 唤起监听起不来不影响主窗口
+        watcher = None
 
     def _diag():
         if os.environ.get("WT_TEST"):

@@ -46,8 +46,10 @@ class SingleInstance:
     def __init__(self, app_id=None):
         # WT_INSTANCE 只用于调试：起第二个窗口验证界面时，别去抢正式那份的互斥体
         app_id = app_id or os.environ.get("WT_INSTANCE") or "WildCodeToolbox"
+        self._app_id = app_id
         self._mutex_name = "Local\\%s.SingleInstance.Mutex" % app_id
         self._event_name = "Local\\%s.SingleInstance.Activate" % app_id
+        self._ack_name = "Local\\%s.SingleInstance.Ack" % app_id
         self._mutex = None
         self._pending = False
         self._stop = threading.Event()
@@ -144,6 +146,58 @@ class SingleInstance:
         except Exception:  # noqa: BLE001
             return False
         return True
+
+    def watch(self, callback, poll=0.4):
+        """后台线程等唤起事件，收到一次就调 callback()。
+
+        WebView2 外壳没有 Tk 主循环可挂 after 轮询，用这条；
+        第二个实例 notify_existing() 置位后，这边把藏在托盘的窗口叫回来。
+        """
+        handle = _kernel32.CreateEventW(None, False, False, self._event_name)
+        if not handle:
+            return False
+        ack = _kernel32.CreateEventW(None, False, False, self._ack_name)
+
+        def waiter():
+            while not self._stop.is_set():
+                if _kernel32.WaitForSingleObject(handle, int(poll * 1000)) == WAIT_OBJECT_0:
+                    try:
+                        callback()
+                    except Exception:  # noqa: BLE001 界面已销毁
+                        pass
+                    if ack:
+                        # 回执：告诉唤起方窗口已经亮了，不用再干等单例交接
+                        _kernel32.SetEvent(ack)
+            if ack:
+                _kernel32.CloseHandle(ack)
+            _kernel32.CloseHandle(handle)
+
+        threading.Thread(target=waiter, name="single-instance-watch", daemon=True).start()
+        return True
+
+    def poke_existing(self, ack_timeout=1.2):
+        """唤起已有实例并等它回执；返回 True 表示对面的界面已经响应。
+
+        以前重复启动要在 acquire 里干等 8 秒（那是给「重启交接」留的），
+        等完才去唤起。有回执之后，对面活着就是毫秒级返回；等不到回执
+        说明对面正在退出，调用方再走 acquire(timeout) 的老路。
+        """
+        ack = _kernel32.CreateEventW(None, False, False, self._ack_name)
+        if ack:
+            _kernel32.WaitForSingleObject(ack, 0)      # 清掉上一次没人领的回执
+        try:
+            if not self.notify_existing(attempts=1):
+                return False
+            if not ack:
+                return False
+            deadline = time.monotonic() + max(0.0, ack_timeout)
+            while time.monotonic() < deadline:
+                if _kernel32.WaitForSingleObject(ack, 200) == WAIT_OBJECT_0:
+                    return True
+            return False
+        finally:
+            if ack:
+                _kernel32.CloseHandle(ack)
 
     def release(self):
         self._stop.set()

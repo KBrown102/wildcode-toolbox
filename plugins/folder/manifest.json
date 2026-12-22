@@ -1,0 +1,30 @@
+{
+  "id": "folder",
+  "name": "文件夹",
+  "icon": "📂",
+  "version": "1.0.0",
+  "category": "桌面",
+  "summary": "多标签翻本机目录：常用位置和书签钉在左边，图片、文本、PDF、音视频点一下就现看，真要改文件交给系统那套。",
+  "detailDesc": "替代一层层点开资源管理器。左边固定常用位置与书签，中间多标签走目录、按名字/时间/大小排序并在当前目录内筛选，右边直接看文件内容。这一版只做浏览和预览，不删除、不移动、不重命名任何东西。",
+  "order": 9,
+  "section": "folder",
+  "detail": "folder",
+  "statusKind": "folder",
+  "managerKey": "folder",
+  "hasManager": true,
+  "standalone": true,
+  "webApp": true,
+  "alwaysOn": true,
+  "permissions": ["fs"],
+  "defaults": {
+    "enabled": true,
+    "bookmarks": [],
+    "places": ["desktop", "downloads", "documents", "pictures", "home"],
+    "tabs": [],
+    "activeTab": 0,
+    "previewOpen": true,
+    "sortBy": "name",
+    "sortDesc": false,
+    "showHidden": false
+  }
+}

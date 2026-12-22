@@ -16,6 +16,9 @@ logs/
 docs/
 shot.png
 
+# 一次性调试脚本与截图（本机材料，不进仓库）
+_tmp/
+
 # 一次性性能探针（本机调试材料，不进仓库）
 tools/verify/probe_*.py
 

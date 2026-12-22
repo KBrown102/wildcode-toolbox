@@ -988,10 +988,19 @@ POST /rpc/<方法名>   body: JSON 数组（就是参数列表）
 
 ### 单实例与唤起
 
-`main.py` 先 `SingleInstance().acquire()`（互斥量 `Local\WinToolbox.SingleInstance.Mutex`），
-拿不到就 `FindWindowW(None, "系统优化工具")` + `ShowWindow(SW_RESTORE)` + `SetForegroundWindow`
-把已有窗口提到前面；实在找不到再弹一个 Win32 `MessageBoxW` 说"已经在运行"。这条路径不依赖 Tk，
-所以重复双击不会再出现两个空窗口。
+`main.py` 先 `SingleInstance().acquire(timeout=0)`（互斥量 `Local\WildCodeToolbox.SingleInstance.Mutex`）。
+拿不到互斥体就 `poke_existing()`：置位命名事件 `…SingleInstance.Activate`，外壳里的 `watch()` 线程收到后
+`show_window()` 把主窗（哪怕正藏在托盘）亮出来并提最前，再置位回执事件 `…SingleInstance.Ack`，
+发起方拿到回执立刻退出；等不到回执（对面正在退出交接，比如设置页「重启」）才退回 `acquire(8.0)` 等互斥体释放。
+实在找不到再弹 Win32 `MessageBoxW` 说"已经在运行"。
+
+### 窗口按钮失灵：FindWindowW 撞上 Win11 的影子窗
+
+Win11 的 Shell 会为任务栏 / Alt-Tab 的窗口标签建一个同名的 `Windows.Internal.Shell.TabProxyWindow`
+（归 explorer.exe）。`FindWindowW(None, 标题)` 按 Z 序先撞上它，最小化 / 最大化 / 关闭 / 拖动 / 托盘显示
+全发给了那层影子窗，主窗口一点反应没有（实测返回的 hwnd 属于 explorer.exe，136×39）。
+统一改走 `modules/main_window.py`：本进程、顶层、类名 `WindowsForms10.` 的窗口才算数，不要求可见
+（收进托盘 SW_HIDE 时也要能找到）；跨进程唤起才按标题找，同样只认 WindowsForms 窗体。
 
 ### 托盘
 

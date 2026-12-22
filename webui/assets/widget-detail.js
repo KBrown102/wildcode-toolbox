@@ -15,6 +15,34 @@
 
   let current = null;
   let pollTimer = null;
+  const soloId = new URLSearchParams(location.search).get('solo') || '';
+  const isSolo = !!soloId;
+  let folderLoading = null;
+
+  /* 文件夹界面单独一个脚本，只有点进这个组件才拉 */
+  function folderScript() {
+    if (window.WTFolder) return Promise.resolve();
+    if (folderLoading) return folderLoading;
+    folderLoading = new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = 'assets/folder-view.js';
+      script.onload = () => resolve();
+      script.onerror = () => {
+        folderLoading = null;
+        reject(new Error('folder-view.js 没加载上'));
+      };
+      document.head.appendChild(script);
+    });
+    return folderLoading;
+  }
+
+  function brandSolo(data) {
+    if (!isSolo) return;
+    const title = document.querySelector('#titlebar .brand-text .title');
+    if (title) title.textContent = 'WildCode ' + data.name;
+    const status = document.querySelector('#status-text');
+    if (status) status.textContent = data.name + ' · 独立组件 · WildCode 工具箱';
+  }
 
   function stopPoll() {
     if (pollTimer) { clearTimeout(pollTimer); pollTimer = null; }
@@ -44,6 +72,7 @@
     $('#widget-detail').hidden = false;
     $('#status-text').textContent = '当前功能：' + data.name + ' 配置';
     $('#wd-body').scrollTop = 0;
+    if (isSolo) brandSolo(data);
   }
 
   function back() {
@@ -71,6 +100,11 @@
         }
       } : null;
     }
+    if (data.id === 'folder') {
+      renderFolder(data);
+      return;
+    }
+    $('#wd-body').classList.remove('folder-mode');
     $('#wd-body').innerHTML = `
       <div class="panel">
         <div class="field" style="justify-content:space-between">
@@ -90,6 +124,21 @@
         <p class="note" id="wd-note" style="min-height:1em"></p>
       </div>`;
     bind(data);
+  }
+
+  function renderFolder(data) {
+    $('#wd-body').classList.add('folder-mode');
+    $('#wd-body').innerHTML =
+      '<div class="fm" id="fm"><div class="fm-empty">正在读目录…</div></div>';
+    folderScript().then(() => {
+      if (!window.WTFolder) throw new Error('文件夹界面没准备好');
+      return window.WTFolder.open(data);
+    }).catch(err => {
+      const node = $('#fm');
+      if (node) {
+        node.innerHTML = `<div class="fm-empty">文件夹界面没起来：${esc(err.message || err)}</div>`;
+      }
+    });
   }
 
   function overviewHtml(data) {
@@ -827,10 +876,29 @@
   window.WTDetail = { open: open, back: back };
 
   window.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && !$('#widget-detail').hidden) back();
+    if (event.key === 'Escape' && !$('#widget-detail').hidden) {
+      // 独立窗里没有上一层可回，别让 Esc 把界面清空
+      if (isSolo) return;
+      // 正在输入、或者右键菜单开着时，Esc 只该收掉当前这层，别一路退回组件列表
+      const active = document.activeElement;
+      const typing = active && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName);
+      const menu = document.querySelector('.ctx-menu');
+      if (menu) menu.remove();
+      if (typing || menu) return;
+      back();
+    }
   });
 
   /* 支持 ?widget=github_accel 直接落到某个组件的配置页（截图与调试用） */
   const startWidget = new URLSearchParams(location.search).get('widget');
   if (startWidget) setTimeout(() => open(startWidget), 400);
+
+  /* 独立窗：--app <id> 且 manifest 写了 webApp 时走这里，只留一个组件，品牌位写 WildCode */
+  if (isSolo) {
+    document.body.classList.add('solo');
+    if (window.PAGES && window.PAGES.widgets) {
+      window.PAGES.widgets.refresh = () => (window.WTFolder ? window.WTFolder.reload() : Promise.resolve());
+    }
+    setTimeout(() => open(soloId), 120);
+  }
 })();

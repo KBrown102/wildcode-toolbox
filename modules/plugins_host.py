@@ -122,6 +122,10 @@ class Plugin(object):
         self.has_manager = bool(data.get("hasManager", False))
         self.standalone = bool(data.get("standalone", False))
         self.isolate = bool(data.get("isolate", False))
+        # webApp: 独立窗走 WebView2（组件自己的界面），否则走 Tk 的 plugin_page
+        self.web_app = bool(data.get("webApp", False))
+        # alwaysOn: 没有开关的组件（随手打开就有用，不占后台）
+        self.always_on = bool(data.get("alwaysOn", False))
         self.permissions = list(data.get("permissions") or [])
         self.exclusive = list(data.get("exclusive") or [])
         defaults = data.get("defaults")
@@ -294,6 +298,8 @@ def describe(force=False):
             "managerKey": item.manager_key,
             "standalone": item.standalone,
             "isolate": item.isolate,
+            "webApp": item.web_app,
+            "alwaysOn": item.always_on,
             "permissions": item.permissions,
             "exclusive": item.exclusive,
         }
