@@ -2,8 +2,9 @@
 
 一个 **Python 3 内核 + WebView2 界面** 的 Windows 工具箱，功能对标「腾讯电脑管家」的核心子集：
 内存清理、磁盘垃圾清理、进程管理、应用卸载、文件解锁与安全粉碎、开机启动项管理；
-并内置 **后台低空间预警**、**项目便签（笺签 · 项目架）**、**GitHub 加速**、**Steam 商城加速** 四个常驻组件，
-外加 **文件粉碎**（走资源管理器右键，不占导航位）。
+并内置 **七个组件**：后台低空间预警、项目便签（笺签 · 项目架）、GitHub 加速、Steam 商城加速、
+文件站（手机与电脑互传）、文件夹（本机目录浏览与预览）、文件粉碎（走资源管理器右键，不占导航位）。
+每个组件的能力、入口和独立窗口写法见 3.1「组件一览」。
 
 > **改名说明（v3.5.0.0）**：本版由「WildCode 系统优化工具」更名为「WildCode 工具箱」（英文 WildCode Toolbox）。功能早已超出系统优化范围，图标也是工具箱造型，名称与图形对齐；仓库同步更名为 `KBrown102/wildcode-toolbox`。下文早期段落里的 `WinToolbox.exe`、`%APPDATA%\WinToolbox`、旧产品名属于历史记录，保留未改；当前版本可执行文件名为 `WildCodeToolbox.exe`，数据目录 `%APPDATA%\WildCodeToolbox`。
 
@@ -37,9 +38,18 @@
 > - v3.1：**界面换壳**——Tk 主窗与七个标签页全部退役，改由 pywebview + WebView2 承载 HTML 界面，
 >   六个功能页一页一个静态页面，数据走本机 HTTP RPC；背景图真能透到卡片底下（Tk 做不到的那条边界）。
 >   同时补了单实例唤起、运行期可写目录、托盘与 `--app` 兼容。见 8.12。
+> - v3.2：动图背景统一转 GIF、组件配置页搬进新壳、三产物加 WildCode 自签证书。见 8.13。
+> - v3.3：背景支持 HTML 页面与四档展示方式（铺满 / 完整 / 平铺 / 居中）；垃圾清理扫描进后台，带进度、分组与状态色。见 8.14。
+> - v3.4：视频背景（mp4 / webm，不转码）带静音、音量、暂停；垃圾清理有过程页与结果页。见 8.15。
+> - v3.4.1：文件名补齐——便携版 exe、安装包、安装目录改叫 WildCodeToolbox。见 8.16。
+> - v3.5：产品名统一「WildCode 工具箱」，内部代号统一 WildCodeToolbox，仓库改名 `wildcode-toolbox`，安装包换新 GUID。见首部改名说明。
+> - v3.6：主题包（四套配色各配一张背景插画，选主题整套套用）、便签归位修复、Tk 独立配置窗对齐主程序样式。见 8.17。
+> - v3.7：文件站组件——把「局域网同步」「文件站」合成一个组件：整机浏览 + 手机分片上传 + 共享文件夹 + Cloudflare Tunnel 外网入口。见 8.18。
+> - v3.8：文件夹组件（多标签翻目录 + 原地预览，只读 + 新建文件夹，`--app folder` 可独立开窗）；修 Win11 影子窗导致最小化 / 最大化 / 关闭失灵；单例唤起带回执。见 8.19。
 
-- 全部功能均为**本机离线实现**，不联网、不上传任何数据（AI 汇总仅在显式配置 API Key 后才会联网）；
-- 依赖极少（`psutil` + `pillow` + `pystray` + `tkinterdnd2`），开箱即用；
+- 除「检查更新」和组件里需要显式开启的联网功能（GitHub / Steam 加速、文件站及其外网隧道、便签 AI 汇总）外，
+  其余功能都是本机离线实现，不上传数据；
+- 依赖极少（`psutil` + `pillow` + `pystray` + `tkinterdnd2` + `pywebview` + `pythonnet`），开箱即用；
 - 所有危险操作（结束进程、删除垃圾、粉碎文件）都有**保护名单 / 二次确认 / 明细日志**。
 
 ---
@@ -96,11 +106,14 @@ python main.py
 启动_Steam商城加速.bat      :: 只开 Steam 加速（自动申请管理员）
 
 python main.py --app shelf            :: 等价命令行写法
+WildCodeToolbox.exe --app folder      :: 文件夹：走 WebView2 独立窗，标题「文件夹 · WildCode 工具箱」
 WildCodeToolbox.exe --app steam_accel :: 打包后的 exe 同样支持
 ```
 
 组件 id 就是 `plugins/` 下的目录名；不带 `--app` 时仍是完整工具箱。
-独立窗口有自己的单实例锁（`WinToolbox.App.<id>`，内部标识没跟着改名），可以和完整工具箱同时运行，
+支持独立窗口的有 `space_watch`、`shelf`、`github_accel`、`steam_accel`、`shredder`（Tk 小窗）
+和 `folder`（WebView2 独立窗，见 8.19）。`file_station` 没有声明 standalone，服务跑在主工具箱外壳进程里，
+在组件中心启停。独立窗口有自己的单实例锁（`WildCodeToolbox.App.<id>`），可以和完整工具箱同时运行，
 配置都读写同一份 `%APPDATA%\WildCodeToolbox\config.json`。
 
 ## 3. 功能一览
@@ -111,14 +124,31 @@ WildCodeToolbox.exe --app steam_accel :: 打包后的 exe 同样支持
 | **垃圾清理** | 扫描 11 类系统与软件临时目录（用户临时文件、系统 Temp、Windows 更新缓存、日志、错误报告、崩溃转储、缩略图缓存、INetCache、Edge/Chrome 缓存等）；勾选后批量清理 | `os.walk` 统计 + 逐文件删除，保留目录结构 |
 | **进程管理** | 枚举全部进程（PID/名称/CPU/内存/状态/用户/路径），支持关键字过滤、查看详情、结束进程（优雅 terminate / 强制 kill）、挂起与恢复；列表用**行对象池 + 增量刷新**，切页不再卡顿（见 8.3） | `psutil` + 系统关键进程保护名单 |
 | **应用卸载** | 读取 HKLM/HKLM32/HKCU 三条 Uninstall 注册表分支，列出已安装程序（名称/版本/发行商/大小/安装日期）；一键调起官方卸载程序、可选静默卸载、打开安装目录；列表同样用**行对象池 + 增量刷新**（见 8.4） | `winreg` + `MsiExec /I→/X` 自动改写 |
-| **文件粉碎**（组件，不占导航位） | 在资源管理器里**选中文件 / 文件夹右键「用 WinToolbox 粉碎」**，弹一个小窗口：①**占用检查**：用 Windows 重启管理器（Restart Manager）查出占用文件的进程；②**解除占用**：RmShutdown 关闭占用程序；③**安全粉碎**：1~7 轮随机数据覆写 + 截断 + 随机改名 + 删除；窗口里也能把文件**直接拖进来**批量加列表 | `rstrtmgr.dll` + `secrets` 随机覆写 + `tkinterdnd2` + `shell_menu`（HKCU verb） |
+| **文件粉碎**（组件，不占导航位） | 在资源管理器里**选中文件 / 文件夹右键「用 WildCode 粉碎」**，弹一个小窗口：①**占用检查**：用 Windows 重启管理器（Restart Manager）查出占用文件的进程；②**解除占用**：RmShutdown 关闭占用程序；③**安全粉碎**：1~7 轮随机数据覆写 + 截断 + 随机改名 + 删除；窗口里也能把文件**直接拖进来**批量加列表 | `rstrtmgr.dll` + `secrets` 随机覆写 + `tkinterdnd2` + `shell_menu`（HKCU verb） |
 | **启动项** | 枚举注册表 Run/RunOnce（HKCU/HKLM/32 位视图）与用户/公共启动文件夹；**可逆禁用**（原文备份）、启用、永久删除、新增启动项 | `winreg` + 本地备份目录 |
-| **组件中心** | **卡片化组件列表 + 卡片内嵌滑块开关**：五个组件（后台低空间预警、项目便签、GitHub 加速、Steam 商城加速、文件粉碎右键菜单）以卡片展示，开关**默认关闭**（文件粉碎默认开，关掉即删注册表），开启 / 关闭**即时保存生效**（写入 `%APPDATA%\WinToolbox\config.json`）；**点击卡片进入该组件的详细配置页**（页面可滚动，配置项完整可见可操作） | `space_monitor` + `project_scanner` + `ai_summarize` + `net_accel` |
-| **设置**（v3.0） | **外观**：4 套配色主题（深海 / 石墨 / 松林 / 陶土）、自定义主色、背景图（PNG/JPG/WEBP/GIF 动图）与背景压暗比例；**更新**：原独立检查更新窗口并进来，自动检查开关与间隔、立即检查、发布说明、下载/校验/安装、跳过版本；**常规**：开机自启、关闭窗口行为（收托盘 / 直接退出 / 每次询问）、首次收托盘提示、托盘 CPU/内存显示 | 配色在 `webui\assets\app.css` 里是一组 CSS 变量，四套主题与自定义主色由 `app.js` 写进 `:root`；背景图由 `app.py` 按窗口尺寸 cover 裁成 `_bg.jpg`，页面 `url("_bg.jpg")` 铺底、卡片半透明 + `backdrop-filter`（见 8.12） |
+| **组件中心** | **卡片化组件列表**：七个组件（后台低空间预警、项目便签、GitHub 加速、Steam 商城加速、文件粉碎右键菜单、文件站、文件夹）以卡片展示；常驻组件带开关，**默认关闭**（文件粉碎默认开，关掉即删注册表），开启 / 关闭**即时保存生效**（写入 `%APPDATA%\WildCodeToolbox\config.json`）；文件夹卡片没有开关、按钮「打开」直达，其余卡片按钮是「打开配置」进详情页（文件站的服务启停也在详情页）；**详情页**在 WebView2 外壳里，可滚动，文件站和文件夹详情页右上角有「配置说明」入口 | `plugins_host` + `plugins/`（manifest 驱动，见 3.1、8.2） |
+| **设置**（v3.0） | **外观**：4 套配色主题（深海 / 石墨 / 松林 / 陶土；v3.6 起每套带配套背景插画，选主题整套套用）、自定义主色、背景支持图片（PNG/JPG/WEBP/GIF 动图）、视频（mp4 / webm，带静音 / 音量 / 暂停）与 HTML 页面、四档展示方式（铺满 / 完整 / 平铺 / 居中；视频与 HTML 按实际能力置灰部分档位）、背景压暗比例；**更新**：原独立检查更新窗口并进来，自动检查开关与间隔、立即检查、发布说明、下载/校验/安装、跳过版本；**常规**：开机自启、关闭窗口行为（收托盘 / 直接退出 / 每次询问）、首次收托盘提示、托盘 CPU/内存显示 | 配色在 `webui\assets\app.css` 里是一组 CSS 变量，四套主题与自定义主色由 `app.js` 写进 `:root`；背景图由 `app.py` 按窗口尺寸裁成 `_bg.jpg`（视频走后端流，HTML 直接读页面），页面铺底、卡片半透明 + `backdrop-filter`；主题包在 `assets\themes\`（见 8.12–8.15、8.17） |
 
 系统托盘（右键图标）：显示主窗口 / 隐藏到托盘 / **显示 CPU/内存占用**（图标数值 + 底部内存条）/
 开机自启开关 / 内存清理 / 文件粉碎 / 设置 / 退出程序。关闭主窗口的行为由「设置 › 常规」决定，
 默认收进托盘；Alt+F4 与标题栏关闭按钮走同一套规则。
+
+### 3.1 组件一览
+
+七个组件都在组件中心里点开；每个组件是一套 `plugins/<id>/` 目录（manifest + 后台 + 界面），细节见 8.2。
+
+| 组件（id） | 能做什么 | 独立窗口 | 详细说明 |
+| --- | --- | --- | --- |
+| 后台低空间预警（`space_watch`） | 常驻检查各盘剩余空间，低于阈值时托盘提醒（6 小时冷却），阈值与间隔可配 | `--app space_watch`（`启动_后台低空间预警.bat`） | 8.2 |
+| 项目便签（`shelf`） | 每个扫描目录一张便签窗，直接子文件夹成卡片；AI 介绍与完成度、JSON 导出、变化提醒、贴角 / 折叠 / 置顶 | `--app shelf`（`启动_项目便签.bat`） | 第 8 节 |
+| GitHub 加速（`github_accel`） | 公共 DoH 解析 GitHub 域名真实 IP，测速后写 hosts；直连 IP / 分片转发 / 证书模式三选一，带线路自愈与 FastGithub 接管 | `--app github_accel`（`启动_GitHub加速.bat`） | 8.1 |
+| Steam 商城加速（`steam_accel`） | 同原理加速 Steam 商城 / 社区 / CDN | `--app steam_accel`（`启动_Steam商城加速.bat`） | 8.1 |
+| 文件粉碎（`shredder`） | 资源管理器右键「用 WildCode 粉碎」：占用检查、解除占用、1–7 轮随机覆写后删除；粉碎窗支持拖拽批量 | `--app shredder` 或 `--shred <路径>` | 8.9 |
+| 文件站（`file_station`） | 一个本地服务（默认端口 8898）同时提供整机文件浏览和手机上传；共享文件夹可设只读 / 可上传；访问码登录；外网入口走 Cloudflare Tunnel | 无独立窗，在主工具箱组件中心启停服务 | [plugins/file_station/CONFIG.md](plugins/file_station/CONFIG.md)、8.18 |
+| 文件夹（`folder`） | 本机目录浏览：左栏盘符 / 常用位置 / 书签，中间多标签列表 + 筛选排序，右栏原地预览（图片、文本、PDF、音视频、压缩包列表、exe 图标）；只读 + 新建文件夹 + 复制路径 | `--app folder`（WebView2 独立窗，标题带 WildCode 品牌位） | [plugins/folder/README.md](plugins/folder/README.md)、8.19 |
+
+文件站和文件夹的分工：文件站面向手机与电脑之间传文件、远程访问，要开端口；文件夹只管本机，不开端口、不走网络，关掉窗口不留后台。
+想只带部分组件发给别人时不用改代码：在 exe 旁边放一个只含所需组件的 `plugins/` 目录，会优先于包内那份（见第 10 节）。
 
 ## 4. 权限说明
 
@@ -135,6 +165,9 @@ WildCodeToolbox.exe --app steam_accel :: 打包后的 exe 同样支持
 | 启动项 HKCU | 可用 | 可用 |
 | 启动项 HKLM / 公共启动文件夹 | 失败并给出提示 | 可用 |
 | 项目便签扫描 / 低空间预警 | 可用 | 可用 |
+| 文件夹（浏览 / 预览 / 新建文件夹） | 跟随当前账户的读写权限 | 可访问更多目录 |
+| 文件站（局域网浏览 / 上传） | 可用（首次监听端口需允许 Windows 防火墙「专用网络」） | 可用 |
+| 文件站外网入口（Cloudflare Tunnel） | 需本机有 `cloudflared.exe` 并配好隧道 | 同左 |
 
 ## 5. 安全设计
 
@@ -150,35 +183,36 @@ WildCodeToolbox.exe --app steam_accel :: 打包后的 exe 同样支持
 6. **单实例运行**：重复启动不会开第二个窗口，而是唤起已有实例；跨权限（普通 vs 管理员）时提示
    从托盘图标打开。
 7. **AI 汇总默认关闭**：只有显式填写 API Key 并启用后才会联网调用，失败自动回退本地启发式。
+8. **文件站默认关闭，访问有码**：在详情页手动启动服务后才监听局域网端口；访问码局域网和外网共用，开了「整机浏览」时必填（留空自动生成 6 位数字码）；整机只读，写入只允许落到「默认上传位置」和设为「可上传」的共享文件夹（及其子目录），已有文件不能改、不能删。
+9. **外网入口不带凭据**：Cloudflare Tunnel 的配置和凭据只放在本机 `%APPDATA%\WildCodeToolbox\data\tunnels\file_station\cloudflared`；仓库、安装包、便携版里都没有 `cloudflared.exe` 或隧道凭据，`publicUrl` 默认为空。
+10. **文件夹只读**：不删除、不移动、不重命名、不覆盖，唯一写操作是「新建文件夹」；预览走 `/folder_raw`，带 token 校验与 Range 支持，`text/html`、`image/svg+xml` 响应加 CSP sandbox，避免在工具箱页面上下文里执行脚本。
+11. **更新包要过校验**：自动更新只挑 GitHub Releases 里名字含 setup / installer 的资产，下载完成并校准 sha256 后才静默安装（见 8.7）。
 
 ## 6. 项目结构
 
 ```
-WinToolbox/
-├─ main.py                      # 程序入口（单实例 + Win32 唤起已有窗口 + 拉起 WebView2 外壳；--app / --shred 仍走 Tk 小窗）
+WildCodeToolbox/（源码目录与仓库早期叫 WinToolbox，文件名沿用）
+├─ main.py                      # 程序入口（单实例唤起 + 拉起 WebView2 外壳；--app <id> 单组件；--shred 走 Tk 粉碎小窗）
 ├─ run.bat                      # 一键启动脚本（自动检查/安装依赖）
-├─ 启动_项目便签.bat            # 只开一个组件的启动脚本（四个组件各一个，见 2. 方式四）
+├─ 启动_WebView2外壳.bat        # 开发用：直接跑 webui\app.py
+├─ 启动_项目便签.bat            # 只开一个组件的启动脚本（四个 Tk 组件各一个，见 2. 方式四）
 ├─ 启动_后台低空间预警.bat
 ├─ 启动_GitHub加速.bat          # 加速器需要管理员，脚本会自己弹 UAC
 ├─ 启动_Steam商城加速.bat
 ├─ build.bat                    # 一键打包脚本（py -3.12 + PyInstaller，内部调 tools\build_exe.py，默认出便携版+目录版）
-├─ tools/
-│  ├─ build_exe.py              # 打包入口：--mode portable|onedir|both，自动为 modules\、gui\、webui\ 下所有模块补 --hidden-import，并带 --add-data webui（见 8.6、8.12、10）
-│  ├─ build_installer.py        # 把目录版打成安装包：找 ISCC，调 tools\installer\WinToolbox.iss（见 8.8、10）
-│  ├─ bump_version.py           # 改版本号：同步 appinfo.py 与 version_info.txt（见 8.7）
-│  └─ installer/
-│     ├─ WinToolbox.iss         # Inno Setup 脚本（开始菜单、桌面图标开关、卸载项、保留用户配置）
-│     └─ ChineseSimplified.isl  # 官方简体中文语言包（Inno 自带语言目录里没有）
 ├─ requirements.txt             # 依赖清单（psutil / pillow / pystray / tkinterdnd2 / pywebview / pythonnet）
 ├─ selftest.py                  # 命令行自检（10 项功能验证，不弹窗）
 ├─ WinToolbox.spec              # PyInstaller 配置（可用 spec 替代命令行打包）
 ├─ README.md                    # 本文件
-├─ assets/                      # 程序与导航图标：app.ico（多尺寸）、app_256.png、icons/nav_*.png
+├─ assets/                      # app.ico、app_256.png、icons/nav_*.png、themes/{clay,deep,graphite,pine}/bg.jpg（主题包背景）、installer/
 ├─ plugins/                     # 组件插件（每个目录一个组件，见 8.2）
 │  ├─ space_watch/              # manifest.json + component.py + ui.py（低空间预警）
 │  ├─ shelf/                    # 项目便签（同样三件套）
 │  ├─ github_accel/             # GitHub 加速（界面共用 gui/accel_ui.py）
-│  └─ steam_accel/              # Steam 加速（同上）
+│  ├─ steam_accel/              # Steam 加速（同上）
+│  ├─ shredder/                 # 文件粉碎（component 管右键菜单注册 / 移除，ui.py 是配置页）
+│  ├─ file_station/             # 文件站（fstation/ 服务端 + web/ 手机端页面 + CONFIG.md，见 8.18）
+│  └─ folder/                   # 文件夹（component.py + README.md，界面在 webui/assets/folder-view.js，见 8.19）
 ├─ modules/                     # 业务逻辑层（与界面完全解耦，可单独调用）
 │  ├─ common.py                 # 权限判断、字节格式化、打开目录、提权
 │  ├─ memory_cleaner.py         # 内存状态 / 内存明细计数器（待机·空闲·已修改页）/ 工作集清理 / 清空待机列表 / 文件缓存释放
@@ -190,7 +224,10 @@ WinToolbox/
 │  ├─ icon_extract.py           # 真实程序图标提取与缓存
 │  ├─ paths.py                  # 源码 / 冻结两种运行形态的路径定位
 │  ├─ tray.py                   # 系统托盘（图标 + 菜单 + CPU/内存占用绘制）
-│  ├─ single_instance.py        # 进程单例锁（命名事件，跨权限识别）
+│  ├─ single_instance.py        # 进程单例锁（命名事件，跨权限识别）+ 唤起监听 watch() / 回执 poke_existing()
+│  ├─ main_window.py            # 找本进程主窗口 / 唤起（绕开 Win11 同名影子窗，见 8.19）
+│  ├─ shell_menu.py             # 资源管理器右键「用 WildCode 粉碎」的注册 / 移除
+│  ├─ tunnel_runner.py          # 文件站外网入口：生成 config.toolbox.yml、拉起 / 停止 cloudflared（见 8.18）
 │  ├─ autostart.py              # 开机自启（注册表 Run 项读写）
 │  ├─ space_monitor.py          # 后台低空间预警（轮询 + 冷却）
 │  ├─ net_accel.py              # GitHub / Steam 加速（直连 IP / 分片转发 / 证书模式 三模式 + hosts 标记块 + 线路自愈 + FastGithub 接管）
@@ -201,12 +238,14 @@ WinToolbox/
 │  ├─ updater.py                # 更新逻辑：查 GitHub Releases、挑安装包、断点写盘 + sha256 校验、静默安装、检查节奏配置
 │  └─ settings.py               # 组件配置持久化（JSON，默认值合并 + 插件默认值注册）
 ├─ webui/                       # 新界面外壳（WebView2，见 8.12）
-│  ├─ app.py                    # pywebview 窗口 + 本机 HTTP 服务 + RPC 派发 + 托盘 + 背景图裁切
+│  ├─ app.py                    # pywebview 窗口 + 本机 HTTP 服务 + RPC 派发 + 托盘 + 背景（裁图 / 视频流）+ 文件站路由 + solo 单组件模式
 │  ├─ index.html                # 单页骨架：标题栏 / 导航 / 内容区 / 状态栏
 │  ├─ assets/
 │  │  ├─ app.css                # 玻璃质感样式与 CSS 变量（四套主题）
-│  │  ├─ app.js                 # 导航、RPC 封装、主题应用、标题栏按钮
-│  │  └─ pages/                 # 六页各一个 js：memory / disk / process / uninstall / startup / settings
+│  │  ├─ app.js                 # 导航、RPC 封装、主题应用、组件中心卡片、标题栏按钮
+│  │  ├─ widget-detail.js       # 组件详情页（WebView2：加速器 / 便签 / 粉碎 / 文件站 / 文件夹）
+│  │  ├─ folder-view.js         # 文件夹组件三栏界面（见 8.19）
+│  │  └─ pages/                 # 六个功能页各一个 js：memory / disk / process / uninstall / startup / settings
 │  └─ 说明.md                   # 换壳结构说明
 ├─ gui/                         # 残留的 Tk 部分（只服务插件小窗）
 │  ├─ base.py                   # 后台任务调度 + 通用控件
@@ -218,15 +257,23 @@ WinToolbox/
 │  ├─ toggle_switch.py          # 滑块开关
 │  ├─ tab_widgets.py            # 组件中心卡片（manifest 驱动）
 │  ├─ accel_ui.py               # GitHub / Steam 加速共用界面
-│  ├─ single_app.py             # `--app <id>` 单组件独立窗口
+│  ├─ single_app.py             # `--app <id>` 单组件独立窗口（Tk 配置页组件）
+│  ├─ web_single.py             # 声明了 webApp 的组件独立窗（WebView2 外壳 solo 模式，当前是 folder）
+│  ├─ check_box.py              # 自绘复选框（Tk 配置窗用，见 8.17）
+│  ├─ form_ui.py                # Tk 表单骨架：卡片 / 字段行 / 按钮组（见 8.17）
 │  ├─ tab_shredder.py           # 文件粉碎界面本体
 │  ├─ shred_window.py           # 文件粉碎小窗（`--shred <路径>` 与托盘共用）
 │  └─ shelf.py                  # 项目便签窗口（圆角玻璃卡、滚动、对齐吸附）
 ├─ tools/
+│  ├─ build_exe.py              # 打包入口：--mode portable|onedir|both，自动为 modules\、gui\、webui\ 下所有模块补 --hidden-import，并带 --add-data webui（见 8.6、8.12、10）
+│  ├─ build_installer.py        # 把目录版打成安装包：找 ISCC，调 tools\installer\WildCodeToolbox.iss（见 8.8、10）
+│  ├─ bump_version.py           # 改版本号：同步 appinfo.py 与 version_info.txt（见 8.7）
 │  ├─ make_assets.py            # 生成 .ico 与导航图标
-│  ├─ version_info.txt          # exe 版本资源（当前 2.9.2.0，无 BOM）
+│  ├─ make_theme_backgrounds.py # 生成四套主题包背景插画（见 8.17）
+│  ├─ regress_theme_pack.py     # 主题包整套套用回归（见 8.17）
+│  ├─ version_info.txt          # exe 版本资源（当前 3.8.0.0，无 BOM）
+│  ├─ installer/                # WildCodeToolbox.iss（Inno Setup 脚本）+ ChineseSimplified.isl（官方中文语言包）
 │  └─ verify/                   # 冒烟脚本与性能探头（smoke_*、probe_*、e2e_*，见 7. 与 8.3）
-├─ img/wintoolbox_shot.png      # 界面截图（用于使用说明文档）
 ├─ dist/WildCodeToolbox.exe          # 便携版（单文件，直接跑）
 ├─ dist/WildCodeToolbox/             # 目录版（安装包的原料，启动快、不依赖 %TEMP% 解压）
 ├─ dist/WildCodeToolbox-Setup-*.exe  # 安装包（Inno Setup 产出）
@@ -246,9 +293,9 @@ python selftest.py
 界面与插件的冒烟脚本（可选，都在 `tools\verify\`）：
 
 ```bat
-python tools\verify\smoke_插件骨架.py     :: manifest 扫描、契约字段、卡片生成、四种详情页
+python tools\verify\smoke_插件骨架.py     :: manifest 扫描、契约字段、卡片生成、各详情页类型
 python tools\verify\smoke_插件容错.py     :: manifest 缺失/坏 JSON/缺字段/id 重复
-python tools\verify\smoke_组件详情页.py   :: 五个插件页面按 manifest 的 ui 构建 + 状态刷新 + 不落盘
+python tools\verify\smoke_组件详情页.py   :: 各插件 Tk 配置页按 manifest 的 ui 构建 + 状态刷新 + 不落盘
 python tools\verify\smoke_单组件模式.py   :: `--app <id>` 每个组件都能独立起窗、关窗释放
 python tools\verify\smoke_文件粉碎.py   :: `--shred` 解析、右键注册/读回/移除、开关装删、旧路径自动重写、真碎一个文件
 python tools\verify\smoke_进程页刷新.py   :: 进程页行对象池：行复用、增量改值、筛选离场/搬回、图标按 exe 复用
@@ -259,6 +306,9 @@ python tools\verify\smoke_插件缓存.py     :: 插件缓存在用户目录：�
 python tools\verify\smoke_更新检查.py     :: 更新逻辑 44 项：版本比较、挑安装包、本地假 API 解析、sha256/体积/取消/断点续传、检查节奏、配置落盘
 python tools\verify\smoke_设置页.py     :: 设置页 17 项：四套调色板与自定义主色、三块面板成形、主题/关闭行为落盘、背景图缩略、更新结果态与按钮开关
 ```
+
+主题包回归：`py -3.12 tools\regress_theme_pack.py`（下发主题清单、整套套用配色 + 背景、切换与非法包拒绝，见 8.17）。
+文件站和文件夹（v3.7、v3.8）没有单独的冒烟脚本，当时的验证方式是接口探活、三宽度截图和独立窗实测，见 8.18、8.19。
 
 ## 8. 组件中心：项目便签使用说明
 
@@ -376,8 +426,9 @@ FastGithub 监听的也是 `127.0.0.1:443/80`，和分片转发、证书模式�
 
 ## 8.2 组件插件化（P1 骨架 + P2 界面与单组件模式）
 
-组件中心里的五个组件（空间预警、项目便签、GitHub 加速、Steam 加速、文件粉碎）不是写死在界面里的分支，
-而是 `plugins/` 下的五个插件目录：组件中心的卡片、开关、状态由 manifest 渲染，Tk 版详情页
+组件中心里的组件（最早五个：空间预警、项目便签、GitHub 加速、Steam 加速、文件粉碎；v3.7、v3.8 新增文件站与文件夹，现共七个）不是写死在界面里的分支，
+而是 `plugins/` 下的插件目录：组件中心的卡片、开关、状态由 manifest 渲染，详情页按 manifest 的 `detail` 选渲染方式
+（`generic` 走 `webui/assets/widget-detail.js`；`folder` 走 `folder-view.js`），Tk 版详情页
 （`--app <id>` 与独立窗口用）按 manifest 指定的 ui 模块构建，代码里没有 `if key == "github_accel"` 这种判断。
 
 ```
@@ -386,10 +437,12 @@ plugins/
 ├─ shelf/           manifest.json + component.py + ui.py
 ├─ github_accel/    manifest.json + component.py        （界面共用 gui/accel_ui.py）
 ├─ steam_accel/     manifest.json + component.py        （同上）
-└─ shredder/        manifest.json + component.py + ui.py（component 管右键菜单的注册/移除）
+├─ shredder/        manifest.json + component.py + ui.py（component 管右键菜单的注册/移除）
+├─ file_station/    manifest.json + component.py + fstation/ + web/ + CONFIG.md（v3.7）
+└─ folder/          manifest.json + component.py + README.md（界面是 webui/assets/folder-view.js，v3.8）
 ```
 
-一个组件目录里最多四样东西：
+一个组件的标准三件套加上可选的图标和附属资源：
 
 | 文件 | 作用 | 必需 |
 | --- | --- | --- |
@@ -397,6 +450,8 @@ plugins/
 | `component.py` | 后台逻辑；暴露 `create(root, hooks) -> manager` | 有后台对象时 |
 | `ui.py` | 界面；暴露 `build(page)`，也可以用 manifest 的 `ui` 指向共享模块 | 有专属界面时 |
 | `icon.png` | 卡片图标 | 否 |
+
+插件目录还可以带自己的子包、页面和说明文档：`file_station/` 带 `fstation/`（服务端）、`web/`（手机端页面）、`CONFIG.md`；`folder/` 带 `README.md`。组件详情页的「配置说明」按钮打开的是 GitHub 仓库里的同名文档（见 8.18、8.19）。
 
 manifest 常用字段：
 
@@ -406,12 +461,14 @@ manifest 常用字段：
 | `detailDesc` | 详情页顶部的长说明（不填就用 `summary`） |
 | `order` | 卡片排序，小的在前 |
 | `section` | 配置段名，默认等于 `id`；`%APPDATA%\WinToolbox\config.json` 里同名的段就是它的配置 |
-| `detail` | 详情页归类：`space` / `shelf` / `accel` / `generic`（决定窗口默认尺寸等） |
-| `statusKind` | 卡片状态文案的取法，同上四选一 |
+| `detail` | 详情页归类：`space` / `shelf` / `accel` / `generic` / `folder`；Tk 独立窗按它决定默认尺寸，WebView2 组件详情页按 `id` 分流（`folder` 包一层 `folder-view.js`，其余走 `widget-detail.js` 的状态分支） |
+| `statusKind` | 卡片状态文案的取法（`generic` / `space` / `share` / `folder` 等，见各 manifest） |
+| `alwaysOn` | `true` 表示没有开关，卡片按钮直接写「打开」（文件夹）；不写或 `false` 则有开关，按钮是「打开配置」 |
+| `webApp` | `true` 表示 `--app <id>` 走 WebView2 独立窗（`gui/web_single.py`）；否则走 Tk 单组件窗（`gui/single_app.py`） |
 | `ui` | 界面模块：`"ui.py"` 是插件目录里的文件，`"gui.accel_ui"` 这类 dotted path 是宿主共享模块；不写则自动找目录里的 `ui.py` |
 | `managerKey` | 上游管理器键（现有加速器是 `github` / `steam`），宿主据此拿到后台对象 |
 | `hasManager` | 声明有没有后台对象；false 时宿主不创建任何东西 |
-| `standalone` | 声明能不能 `--app <id>` 单开（现在四个都是 true，实际运行不做硬性限制） |
+| `standalone` | 声明能不能 `--app <id>` 单开（当前除 `file_station` 外都是 true，实际运行不做硬性限制） |
 | `isolate` | 预留给 P3：是否要隔离子进程 |
 | `permissions` | `net` / `hosts` / `admin` 这类声明，`generic` 详情页会显示 |
 | `exclusive` | 独占资源，如 `tcp:127.0.0.1:443`；写进契约是为了以后仲裁，现在仍靠原有的单例转发入口 |
@@ -463,6 +520,9 @@ def build(page):
 - 两个加速器组件都要 443/80，完整工具箱里靠共用的转发入口互不抢端口；
   **如果在完整工具箱里开着 GitHub 加速，又单开 Steam 加速，两边各自抢 443 会有一个失败**——
   这种组合请只留一边。
+- 声明了 `webApp` 的组件（目前是 `folder`）单开时走 `gui/web_single.py`：同一个 WebView2 外壳的 solo 模式，
+  没有左侧导航、只有这一个组件，窗口标题和品牌位带 WildCode（见 8.19）。`file_station` 没声明
+  `standalone`，不单开，服务在主工具箱外壳进程里启停。
 
 
 ## 8.3 进程管理页的性能（v2.6）
@@ -648,7 +708,7 @@ python tools\verify\smoke_插件缓存.py   :: 删除临时解压目录后仍能
 
 ## 8.7 版本号与自动更新（v2.9）
 
-版本号只写一处：`modules\appinfo.py` 的 `__version__`（当前 `2.9.2.0`）。标题栏、托盘提示、
+版本号只写一处：`modules\appinfo.py` 的 `__version__`（当时为 `2.9.2.0`，当前值见该文件或首部说明）。标题栏、托盘提示、
 exe 文件属性、安装包文件名都从这里取，不再各写各的。
 
 改版本用脚本同步（别手改两处）：
@@ -1509,7 +1569,13 @@ Inno 升级只按新清单覆盖，不会主动删掉改名前留下的旧文件
 | 装安装包提示要管理员 | 默认装到 `Program Files`，右键安装包「以管理员身份运行」；或安装时把目录改到用户可写的位置 |
 | 资源管理器右键没有「用 WinToolbox 粉碎」 | 先看组件中心「文件粉碎」的开关是不是被关了（关掉会删注册表条目）；开关打开后仍没有，就点该组件详情页的「重新注册右键菜单」，或退出程序重开一次。安装版要确认装的是 2.9.2 以后 |
 | 选中好几个文件右键，弹出一堆粉碎窗口 | 资源管理器对多选项是一条一条调命令。想一次碎多个，开一个窗口把文件拖进去（列表支持文件夹和批量） |
-| 卸载后配置和便签数据还在 | 设计如此：只删程序目录，`%APPDATA%\WinToolbox`（配置、插件缓存、便签）保留。要彻底清就手动删这个目录 |
+| 手机打不开文件站 / 连不上电脑 | 组件中心 → 文件站 → 详情页点「启动服务」；确认手机和电脑在同一 Wi-Fi，扫详情页二维码或输入「局域网」地址；Windows 防火墙弹窗要允许「专用网络」（或点详情页「防火墙放行」）；访问码见详情页 |
+| 文件站外网入口怎么配 / 能导入旧配置吗 | 详情页「外网访问」填 `cloudflared.exe` 路径、配置目录、隧道名和对外地址；或点「导入现有外网配置…」选旧程序的 `remote` 目录，只复制隧道配置和凭据到 `%APPDATA%\WildCodeToolbox\data\tunnels\file_station\cloudflared`。同一条隧道不要让旧文件站和工具箱同时跑（见 8.18） |
+| 文件夹和文件站是不是重复 | 不重复：文件夹只管本机目录浏览与预览，不开端口；文件站管手机与电脑互传和远程访问，会起本地服务 |
+| 3.7 及以前右上角最小化 / 最大化 / 关闭全没反应，托盘也退不掉 | 根因是 Win11 会建一个与主窗同名的影子窗，旧版把窗口消息发给了它。3.8.0.0 已修，装新版覆盖即可（见 8.19） |
+| 已经开着工具箱，再双击没反应 | 正常是单实例：3.8 起第二次启动会通过事件唤起已有窗口（包括藏在托盘里的）并提到最前；跨权限（一个普通、一个管理员）时仍按提示从托盘打开 |
+| 装新版要卸载旧版吗 | 不用，直接跑新安装包覆盖即可，配置目录 `%APPDATA%\WildCodeToolbox` 保留不动 |
+| 卸载后配置和便签数据还在 | 设计如此：只删程序目录，`%APPDATA%\WildCodeToolbox`（配置、插件缓存、便签、文件站数据；v3.5 前是 `%APPDATA%\WinToolbox`，首次启动自动迁移）保留。要彻底清就手动删这个目录 |
 
 ## 10. 打包：便携版 / 目录版 / 安装包
 
@@ -1525,10 +1591,10 @@ python tools\build_installer.py              :: 目录版 → 安装包（需要
 
 | 模式 | 产物 | 用途 |
 | --- | --- | --- |
-| `--mode portable` | `dist\WildCodeToolbox.exe`（约 38 MB） | 单文件，发给别人直接双击跑；每次启动解压到 `%TEMP%\_MEIxxxx` |
+| `--mode portable` | `dist\WildCodeToolbox.exe`（约 39 MB） | 单文件，发给别人直接双击跑；每次启动解压到 `%TEMP%\_MEIxxxx` |
 | `--mode onedir` | `dist\WildCodeToolbox\WildCodeToolbox.exe`（目录约 87 MB） | 安装包的原料；没有临时解压目录，启动快，不怕清理软件 |
 | `--mode both` | 上面两个 | 默认 |
-| `tools\build_installer.py` | `dist\WildCodeToolbox-Setup-<版本>.exe`（约 28 MB） | 正式安装包，见 8.8 |
+| `tools\build_installer.py` | `dist\WildCodeToolbox-Setup-<版本>.exe`（约 29 MB） | 正式安装包，见 8.8 |
 
 `build_installer.py` 会依次找 `%INNO_SETUP_ISCC%`、`%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe`、
 `C:\Program Files (x86)\Inno Setup 6\ISCC.exe`、`C:\Program Files\Inno Setup 6\ISCC.exe`、PATH 里的 `iscc`；
@@ -1586,7 +1652,7 @@ pywebview 的 Windows 后端还要补 hidden-import：`webview.platforms.edgechr
 | 便签对齐吸附 | `shelf.py` snap 重构为 x/y 独立吸附（上下左右/中心对齐），拖拽逼近时在两窗边界显示灰色半透明提示条（跟随鼠标实时移动） |
 | 便签拖拽修复 | `shelf.py`：标题栏内子控件（标题文字）补绑拖拽，按在标题任意位置都能拖动窗口 |
 | 悬浮提示跟随鼠标 | `shelf.py` ToolTip 改用事件屏幕坐标定位，随鼠标出现，不再固定屏幕左上角 |
-| 组件插件化 | `modules/plugins_host.py` + `plugins/`：五个组件以插件目录挂载；P1 由 manifest 驱动卡片与详情，P2 把界面交给插件（`ui.py` 或共享模块）并支持 `WinToolbox.exe --app <id>` 单组件独立窗口；见 8.2 节 |
+| 组件插件化 | `modules/plugins_host.py` + `plugins/`：组件以插件目录挂载（v2.4 时五个，现为七个，见 3.1）；P1 由 manifest 驱动卡片与详情，P2 把界面交给插件（`ui.py` 或共享模块）并支持 `WinToolbox.exe --app <id>` 单组件独立窗口；见 8.2 节 |
 | 版本资源 | `tools/version_info.txt` 升级到 2.5.0.0（v2.2 加切法自适应与真实校验；v2.3 加证书模式与 FastGithub 接管；v2.4 加组件插件化骨架；v2.5 加插件界面与单组件模式），`build.bat` 打包时写入 exe 文件版本 |
 
 ## 12. 免责声明
