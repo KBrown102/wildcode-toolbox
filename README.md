@@ -7,7 +7,7 @@
 
 > **改名说明（v3.5.0.0）**：本版由「WildCode 系统优化工具」更名为「WildCode 工具箱」（英文 WildCode Toolbox）。功能早已超出系统优化范围，图标也是工具箱造型，名称与图形对齐；仓库同步更名为 `KBrown102/wildcode-toolbox`。下文早期段落里的 `WinToolbox.exe`、`%APPDATA%\WinToolbox`、旧产品名属于历史记录，保留未改；当前版本可执行文件名为 `WildCodeToolbox.exe`，数据目录 `%APPDATA%\WildCodeToolbox`。
 
-> **当前版本 v3.1.0.0**：界面外壳从 tkinter 换成 pywebview + WebView2（见 8.12），项目源码在本仓库。
+> **当前版本 v3.8.0.0**：界面外壳从 tkinter 换成 pywebview + WebView2（见 8.12），项目源码在本仓库。
 > - v2.0：深色**玻璃拟态（毛玻璃 + 圆角卡片）**界面、导航与程序图标全面接入真实 .ico 图标、
 >   列表项支持**右键菜单**、进程/应用列表显示**真实程序图标**、**PyInstaller 单文件 exe**；
 > - v2.1：新增**右下角系统托盘**（CPU/内存占用显示、内存清理、开机自启、退出）、**无边框窗口**
@@ -1447,6 +1447,35 @@ Inno 升级只按新清单覆盖，不会主动删掉改名前留下的旧文件
 三个都盖了 `CN=WildCode` 签名，`FileVersion` 3.7.0.0。
 
 发布前已做隐私清理：产物与源码不含本机路径、个人域名和运行期配置；文件站 manifest 的默认 `publicUrl` 为空，外网地址由用户填写或从旧配置导入。组件详情页顶部「配置说明」按钮指向 `plugins/file_station/CONFIG.md`。
+
+## 8.19 文件夹组件与窗口按钮修复（v3.8）
+
+使用说明：[plugins/folder/README.md](plugins/folder/README.md)（组件详情页顶部「配置说明」按钮也指向这里）。
+
+- 文件夹组件：`plugins\folder`，组件中心第 7 张卡，无开关（`alwaysOn`、`webApp`），按钮「打开」直达文件夹页。
+  三栏：左边盘符 / 常用位置 / 书签，中间多标签目录列表（排序、筛选、后退前进、面包屑、`Ctrl+L` 路径输入），
+  右边原地预览（图片、文本、PDF、音视频、zip/tar/tar.gz 前 400 条、exe/dll 图标、二进制卡片）。
+  只读 + 新建文件夹 + 复制路径；「打开」「在资源管理器中显示」交回系统。预览走 `/folder_raw` 回源地址，
+  token 校验、Range/206、`text/html`/`image/svg+xml` 加 CSP sandbox。
+- 独立窗口：`WildCodeToolbox.exe --app folder`（`gui\web_single.py` + `webui\app.py` 的 `solo_app`），
+  标题「文件夹 · WildCode 工具箱」，品牌位「WildCode 文件夹」，底部「文件夹 · 独立组件 · WildCode 工具箱」。
+- 窗口按钮失灵修复：Win11 的 Shell 会为窗口标签建一个与主窗同名的 `Windows.Internal.Shell.TabProxyWindow`（归 explorer.exe）。
+  原来按标题 `FindWindowW(None, 标题)` 取句柄会撞上它，最小化 / 最大化 / 关闭 / 拖动 / 托盘显示全部发给影子窗。
+  统一改走 `modules\main_window.py`（本进程 + 顶层 + `WindowsForms10.` 类名，不要求可见）。
+- 单例唤起：外壳增加 `watch()` 监听唤起事件并回执，`poke_existing()` 等到回执立刻退出；
+  重复启动约 0.5 秒把托盘里的窗口叫回来，原来要干等 8 秒且没人接。
+
+### 产物
+
+| 产物 | 大小 | SHA-256 |
+| --- | --- | --- |
+| `dist\WildCodeToolbox.exe`（便携版） | 41311440 B | `aed740d22f921298ae7c19ea6bd4d80e267c81921da8f7fcee735a565495ecb2` |
+| `dist\WildCodeToolbox\WildCodeToolbox.exe`（目录版） | 8861304 B | `d267043d1683bc2447e4c8da79f7a0de2e885c69dbb2869f8d891599ac93ba65` |
+| `dist\WildCodeToolbox-Setup-3.8.0.0.exe`（安装包） | 30527896 B | `e3b52ecb2e5dff33c4c1004d636a7bb5367cc387cd4051b93e4dc13e6de10f5a` |
+
+三个都盖了 `CN=WildCode` 签名，`FileVersion` 3.8.0.0。发布前检查过源码与产物：不含本机路径、个人域名、运行期配置和调试截图（`_tmp/`、`docs/` 已在 `.gitignore`）。
+
+发布地址：<https://github.com/KBrown102/wildcode-toolbox/releases/tag/v3.8.0.0>。
 
 ## 9. 常见问题
 
