@@ -35,10 +35,10 @@ window.addEventListener('error', function (event) {
 </div>
 
 <div class="app">
-  <header class="head glass" id="titlebar">
+  <header class="head" id="titlebar">
     <div class="brand">
       <div class="logo">
-        <svg viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="1.6"
+        <svg viewBox="0 0 24 24" fill="none" stroke="#31527f" stroke-width="1.9"
              stroke-linecap="round" stroke-linejoin="round">
           <rect x="2.5" y="8" width="19" height="12" rx="2.2"></rect>
           <path d="M8 8V5.6A3.6 3.6 0 0 1 11.6 2h.8A3.6 3.6 0 0 1 16 5.6V8"></path>
@@ -47,7 +47,7 @@ window.addEventListener('error', function (event) {
       </div>
       <div class="brand-text">
         <div class="title">WildCode 工具箱</div>
-        <div class="ver">v3.5 · WebView2</div>
+        <div class="ver">v3.8.0.0</div>
       </div>
     </div>
 
@@ -68,8 +68,11 @@ window.addEventListener('error', function (event) {
     </div>
   </header>
 
-  <nav class="side glass" id="nav">
+  <nav class="side" id="nav">
     <div class="label">功能导航</div>
+    <div class="nav-item on" data-page="widgets">
+      <span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.6"/></svg></span>组件中心
+    </div>
     <div class="nav-item" data-page="memory">
       <span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><rect x="3" y="7" width="18" height="10" rx="2"/><path d="M7 11v2M12 11v2M17 11v2"/></svg></span>内存清理
     </div>
@@ -85,16 +88,14 @@ window.addEventListener('error', function (event) {
     <div class="nav-item" data-page="startup">
       <span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6.5 10.5L12 5l5.5 5.5"/></svg></span>启动项
     </div>
-    <div class="nav-item on" data-page="widgets">
-      <span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.6"/></svg></span>组件中心
-    </div>
+    <div class="label sys">系统</div>
     <div class="nav-item" data-page="settings">
       <span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="3.2"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M18.4 5.6l-1.8 1.8M7.4 16.6l-1.8 1.8" stroke-linecap="round"/></svg></span>设置
     </div>
     <div class="side-foot">提示：列表内右键可定位<br>文件目录或打开程序</div>
   </nav>
 
-  <main class="content glass" id="content">
+  <main class="content" id="content">
     <section class="page" id="page-memory" hidden>
       <div class="page-head">
         <h1>内存清理</h1>
@@ -415,9 +416,9 @@ window.addEventListener('error', function (event) {
     </section>
   </main>
 
-  <footer class="status glass">
+  <footer class="status">
     <span id="status-text">当前功能：组件中心</span>
-    <span class="right">F5 刷新 · Alt+1~6 切页</span>
+    <span class="right">F5 刷新 · Alt+1~7 切页</span>
   </footer>
 </div>
 

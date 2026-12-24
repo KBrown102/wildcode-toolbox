@@ -143,9 +143,15 @@ function setThemePacks(list) {
   }
 }
 
+/* 托盘「小组件 → 打开配置…」走这里：切到组件中心并直接打开详情页 */
+function openWidget(id) {
+  switchPage('widgets');
+  if (window.WTDetail) window.WTDetail.open(id);
+}
+
 window.WT = { $, $all, esc, fmtBytes, fmtPercent, toast, rpc, confirm: confirmBox,
               menu: showMenu, THEMES: FALLBACK_THEMES, applyLook, applyBackground,
-              setThemePacks,
+              setThemePacks, openWidget,
               video: { set: setVideoPrefs, state: () => Object.assign({}, videoPrefs),
                        on: onVideoChange },
               reloadWidgets: flag => loadWidgets(flag !== false) };
@@ -303,14 +309,13 @@ let state = { cards: [], count: '—' };
 
 function renderCards() {
   const box = $('#cards');
-  box.innerHTML = state.cards.map((card, index) => `
-    <div class="card${index === 0 ? ' wide' : ''}${card.enabled ? ' on' : ''}"
-         data-id="${esc(card.id)}">
+  box.innerHTML = state.cards.map(card => `
+    <div class="card${card.enabled ? ' on' : ''}" data-id="${esc(card.id)}">
       <div class="card-top">
         <div class="tile">${esc(card.icon)}</div>
         <div class="card-title">
           <span class="card-name">${esc(card.name)}</span>
-          ${card.category ? `<span class="card-cat">· ${esc(card.category)}</span>` : ''}
+          ${card.category ? `<span class="card-cat">${esc(card.category)}</span>` : ''}
         </div>
         ${card.alwaysOn ? '' : `<div class="switch${card.enabled ? ' on' : ''}" role="switch"
              aria-checked="${card.enabled}" title="启用 / 停用"></div>`}
@@ -356,7 +361,10 @@ function applyTheme(data) {
   const activePack = data.themePack || data.theme || 'pine';
   applyLook(activePack, data.accent);
   const verText = $('#titlebar .brand-text .ver');
-  if (verText && data.version) verText.textContent = data.version + ' · WebView2';
+  if (verText) {
+    const ver = data.fullVersion || data.version;
+    if (ver) verText.textContent = 'v' + String(ver).replace(/^v/i, '');
+  }
   const adminText = $('#admin-text');
   if (adminText) {
     adminText.textContent = data.isAdmin ? '管理员权限' : '普通权限';

@@ -324,6 +324,8 @@ def status_text(plugin, section):
     if plugin.get("statusKind") == "folder":
         # 这个组件没有后台、也没有开关，别用"已停用"误导人
         return "随手打开，不常驻后台"
+    if plugin.get("statusKind") == "search":
+        return "随手打开，不常驻后台"
     if not enabled:
         return "已停用（开关已关闭）"
     kind = plugin.get("statusKind") or "generic"
@@ -395,6 +397,7 @@ def snapshot():
         "count": "%d / %d 已启用" % (enabled_count, len(cards)),
         "isAdmin": is_admin,
         "version": appinfo.APP_VERSION,
+        "fullVersion": appinfo.version_text(),
         "theme": app_conf.get("theme") or "pine",
         "themePack": app_conf.get("themePack") or app_conf.get("theme") or "pine",
         "accent": app_conf.get("accent") or "",
@@ -671,6 +674,82 @@ def _stop_share_plugins():
             pass
 
 
+# ------------------------------------------------------------------ 文件搜索组件
+_SEARCH_ID = "file_search"
+SEARCH_DOC_URL = "https://github.com/KBrown102/wildcode-toolbox/blob/main/plugins/file_search/README.md"
+SEARCH_SAVE_KEYS = ("drives", "excludeDirs", "includeHidden", "sortBy", "sortDesc", "kind")
+SEARCH_SORT_KEYS = ("name", "path", "size", "mtime")
+SEARCH_KINDS = ("all", "file", "dir")
+
+
+def _search_manager():
+    plugin = plugins_host.get(_SEARCH_ID)
+    if plugin is None:
+        return None
+    try:
+        return plugins_host.create_manager(plugin, None, {})
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _search_values(section):
+    """配置里的搜索选项过一遍：坏值退回默认，前端不用再防。"""
+    section = section if isinstance(section, dict) else {}
+    drives = []
+    for item in section.get("drives") or []:
+        text = str(item or "").strip().replace("/", "\\").rstrip("\\")
+        if len(text) == 1 and text.isalpha():
+            text += ":"
+        if len(text) == 2 and text[1] == ":" and text[0].isalpha():
+            root = text[0].upper() + ":\\"
+            if root not in drives:
+                drives.append(root)
+    excludes = []
+    for item in section.get("excludeDirs") or []:
+        text = str(item or "").strip().replace("/", "\\")
+        if text and text not in excludes:
+            excludes.append(text)
+    sort_by = str(section.get("sortBy") or "name").lower()
+    if sort_by not in SEARCH_SORT_KEYS:
+        sort_by = "name"
+    kind = str(section.get("kind") or "all").lower()
+    if kind not in SEARCH_KINDS:
+        kind = "all"
+    return {
+        "drives": drives,
+        "excludeDirs": excludes,
+        "includeHidden": bool(section.get("includeHidden", False)),
+        "sortBy": sort_by,
+        "sortDesc": bool(section.get("sortDesc", False)),
+        "kind": kind,
+    }
+
+
+def _stop_search_plugins():
+    try:
+        manager = _search_manager()
+        if manager is not None:
+            manager.stop()
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def _open_widget_window(plugin_id):
+    """给 webApp 组件（文件夹 / 文件搜索）单独开一个窗口进程。"""
+    plugin = plugins_host.get(plugin_id)
+    if plugin is None:
+        return False
+    if getattr(sys, "frozen", False):
+        argv = [sys.executable, "--app", plugin.id]
+    else:
+        argv = [sys.executable, os.path.join(BASE_DIR, "main.py"), "--app", plugin.id]
+    try:
+        subprocess.Popen(argv, cwd=BASE_DIR, close_fds=True)
+        return True
+    except OSError:
+        return False
+
+
 # ------------------------------------------------------------------ 文件夹组件
 _FOLDER_ID = "folder"
 # 原始字节的读取令牌：页面里的 URL 里带着它，别的网页猜不到
@@ -825,6 +904,18 @@ class Api(object):
                                   else {"ok": False, "reason": "文件夹组件没装上"})
             except Exception as exc:  # noqa: BLE001
                 data["folder"] = {"ok": False, "reason": "%s: %s" % (type(exc).__name__, exc)}
+        if plugin.id == _SEARCH_ID:
+            manager = _search_manager()
+            values = _search_values(section)
+            data["docUrl"] = SEARCH_DOC_URL
+            data["values"] = values
+            data["alwaysOn"] = True
+            data["status"] = "随手打开，不常驻后台"
+            try:
+                data["search"] = (manager.state(values) if manager is not None
+                                  else {"ok": False, "reason": "文件搜索组件没装上"})
+            except Exception as exc:  # noqa: BLE001
+                data["search"] = {"ok": False, "reason": "%s: %s" % (type(exc).__name__, exc)}
         if plugin.id == "space_watch":
             data["space"] = _space_state()
         elif plugin.id == "shelf":
@@ -913,6 +1004,8 @@ class Api(object):
         payload = payload or {}
         if plugin.id == _FOLDER_ID:
             return self._folder_action(plugin, action, payload)
+        if plugin.id == _SEARCH_ID:
+            return self._search_action(plugin, action, payload)
         if action == "space_check":
             return {"ok": True, "space": _space_state()}
         if action == "shelf_add_root":
@@ -1044,6 +1137,57 @@ class Api(object):
         if not settings.save_config(config):
             return {"ok": False, "reason": "无法写入配置文件"}
         return {"ok": True, "values": values}
+
+    def _search_action(self, plugin, action, payload):
+        manager = _search_manager()
+        if manager is None:
+            return {"ok": False, "reason": "文件搜索组件没装上"}
+        payload = payload if isinstance(payload, dict) else {}
+
+        def current_values():
+            section = settings.load_config().get(plugin.section) or {}
+            return _search_values(section)
+
+        if action == "search_state":
+            values = current_values()
+            try:
+                return {"ok": True, "search": manager.state(values), "values": values}
+            except Exception as exc:  # noqa: BLE001
+                return {"ok": False, "reason": "%s: %s" % (type(exc).__name__, exc)}
+        if action == "search_query":
+            try:
+                return manager.query(payload)
+            except Exception as exc:  # noqa: BLE001
+                return {"ok": False, "reason": "%s: %s" % (type(exc).__name__, exc)}
+        if action == "search_open":
+            return manager.open_path(payload.get("path"))
+        if action == "search_reveal":
+            return manager.reveal(payload.get("path"))
+        if action == "search_copy":
+            return manager.copy_path(payload.get("path"))
+        if action == "search_rebuild":
+            values = current_values()
+            manager.rebuild(values)
+            return {"ok": True, "search": manager.state(values),
+                    "reason": "已清空旧索引，开始重新扫描"}
+        if action == "search_save":
+            config = settings.load_config()
+            section = config.get(plugin.section)
+            if not isinstance(section, dict):
+                section = {}
+            config[plugin.section] = section
+            incoming = {key: payload[key] for key in SEARCH_SAVE_KEYS if key in payload}
+            values = _search_values(dict(section, **incoming))
+            section.update(values)
+            section["enabled"] = True
+            if not settings.save_config(config):
+                return {"ok": False, "reason": "无法写入配置文件"}
+            state = manager.state(values)
+            note = "索引范围已更新，正在重建索引" if state.get("building") else "搜索设置已保存"
+            return {"ok": True, "values": values, "search": state, "message": note}
+        if action == "search_pick":
+            return self._pick_folder()
+        return {"ok": False, "reason": "不认识的动作：%s" % action}
 
     def _share_snapshot(self, manager):
         try:
@@ -2260,6 +2404,92 @@ def start_tray():
         except Exception:  # noqa: BLE001
             pass
 
+    # ---- 托盘里的「小组件」子菜单
+    def safe_call(fn):
+        def handler(_icon=None, _item=None):
+            try:
+                fn()
+            except Exception:  # noqa: BLE001
+                pass
+        return handler
+
+    def widget_enabled(plugin_id):
+        plugin = plugins_host.get(plugin_id)
+        if plugin is None:
+            return False
+        config = settings.load_config()
+        section = config.get(plugin.section) or {}
+        if plugin_id == "shredder":
+            return bool(_shredder_state()["installed"])
+        return bool(section.get("enabled", False))
+
+    def toggle_widget(plugin_id):
+        api = _API
+        if api is None:
+            return
+        api.toggle(plugin_id, not widget_enabled(plugin_id))
+
+    def open_widget_detail(plugin_id):
+        try:
+            main_window.show_window(_window_hwnd())
+        except Exception:  # noqa: BLE001
+            pass
+        win = getattr(_API, "window", None) if _API is not None else None
+        if win is None:
+            return
+        script = ("(function(){try{if(window.WT&&window.WT.openWidget){"
+                  "window.WT.openWidget(%s);return true;}}catch(e){}return false;})()"
+                  % json.dumps(plugin_id))
+        try:
+            win.evaluate_js(script)
+        except Exception:  # noqa: BLE001
+            pass
+
+    def build_widget_section():
+        items = []
+        try:
+            # plugins() 已经按 manifest 的 order 排好序（describe() 不带 order 字段）
+            cards = plugins_host.plugins()
+        except Exception:  # noqa: BLE001
+            cards = []
+        for card in cards:
+            pid = getattr(card, "id", "") or ""
+            name = getattr(card, "name", "") or pid
+            if getattr(card, "always_on", False):
+                # 随手打开就能用的组件：直接开独立窗口
+                items.append({
+                    "label": name,
+                    "action": safe_call(lambda _pid=pid: _open_widget_window(_pid)),
+                })
+                continue
+            sub = []
+            if pid == "shredder":
+                # 粉碎的开关就是注册表右键菜单，托盘里只放打开窗口和配置
+                sub.append({
+                    "label": "打开粉碎窗口",
+                    "action": safe_call(lambda: _API.plugin_action("shredder", "shred_open", {})
+                                        if _API is not None else None),
+                })
+            else:
+                sub.append({
+                    "label": "启用",
+                    "action": safe_call(lambda _pid=pid: toggle_widget(_pid)),
+                    "checked": (lambda _item=None, _pid=pid: widget_enabled(_pid)),
+                })
+                if pid == "shelf":
+                    sub.append({
+                        "label": "打开便签窗口",
+                        "action": safe_call(lambda: _API.plugin_action("shelf", "shelf_open", {})
+                                            if _API is not None else None),
+                    })
+            sub.append({"label": "打开配置…",
+                        "action": safe_call(lambda _pid=pid: open_widget_detail(_pid))})
+            items.append({"label": name, "items": sub})
+        if not items:
+            items.append({"label": "（没有可用组件）", "action": safe_call(lambda: None)})
+        return {"label": "小组件", "items": items}
+
+    widget_section = build_widget_section()
     try:
         tray = TrayIcon(
             tooltip=WINDOW_TITLE,
@@ -2267,6 +2497,7 @@ def start_tray():
                      "memory": clean_memory, "metrics": lambda: None,
                      "autostart": toggle_autostart},
             checkers={"autostart": autostart.is_enabled},
+            sections=[widget_section],
             dispatcher=lambda callback: callback(),
         )
         tray.start()
@@ -2275,6 +2506,8 @@ def start_tray():
         try:
             with open(os.path.join(RUNTIME_DIR, "_tray.txt"), "w", encoding="utf-8") as handle:
                 handle.write("started=%s available=%s" % (tray.icon is not None, tray.available))
+                if getattr(tray, "last_error", ""):
+                    handle.write("\nerror=%s" % tray.last_error)
         except OSError:
             pass
         return tray
@@ -2408,6 +2641,7 @@ def main(solo_app=None):
         webview.start(func=_diag, gui="edgechromium")
     finally:
         _stop_share_plugins()
+        _stop_search_plugins()
         if tray is not None:
             tray.stop()
 

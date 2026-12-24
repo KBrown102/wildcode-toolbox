@@ -1,0 +1,28 @@
+{
+  "id": "file_search",
+  "name": "文件搜索",
+  "icon": "🔍",
+  "version": "1.0.0",
+  "category": "桌面",
+  "summary": "打几个字就从整机固定盘里翻文件：名字、路径、通配符、扩展名都能搜，新增和改名跟着变，索引只存在本机。",
+  "detailDesc": "类似 Everything 的本机文件名搜索：后台给固定盘建一份只含路径和属性的轻索引，程序开着时用系统目录监听跟着更新。搜的时候空格分词（全部命中），支持通配符 * ?、ext:pdf 按扩展名、path:目录 限定位置；结果显示名称、所在位置、大小和修改时间，回车直接打开，右键能定位到资源管理器或复制路径。索引缓存放在本机配置目录，不读文件内容、不上传。",
+  "order": 10,
+  "section": "file_search",
+  "detail": "search",
+  "statusKind": "search",
+  "managerKey": "search",
+  "hasManager": true,
+  "standalone": true,
+  "webApp": true,
+  "alwaysOn": true,
+  "permissions": ["fs"],
+  "defaults": {
+    "enabled": true,
+    "drives": [],
+    "excludeDirs": [],
+    "includeHidden": false,
+    "sortBy": "name",
+    "sortDesc": false,
+    "kind": "all"
+  }
+}

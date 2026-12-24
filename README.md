@@ -2,13 +2,14 @@
 
 一个 **Python 3 内核 + WebView2 界面** 的 Windows 工具箱，功能对标「腾讯电脑管家」的核心子集：
 内存清理、磁盘垃圾清理、进程管理、应用卸载、文件解锁与安全粉碎、开机启动项管理；
-并内置 **七个组件**：后台低空间预警、项目便签（笺签 · 项目架）、GitHub 加速、Steam 商城加速、
-文件站（手机与电脑互传）、文件夹（本机目录浏览与预览）、文件粉碎（走资源管理器右键，不占导航位）。
+并内置 **八个组件**：后台低空间预警、项目便签（笺签 · 项目架）、GitHub 加速、Steam 商城加速、
+文件站（手机与电脑互传）、文件夹（本机目录浏览与预览）、文件搜索（类 Everything 的本机文件名搜索）、
+文件粉碎（走资源管理器右键，不占导航位）。
 每个组件的能力、入口和独立窗口写法见 3.1「组件一览」。
 
 > **改名说明（v3.5.0.0）**：本版由「WildCode 系统优化工具」更名为「WildCode 工具箱」（英文 WildCode Toolbox）。功能早已超出系统优化范围，图标也是工具箱造型，名称与图形对齐；仓库同步更名为 `KBrown102/wildcode-toolbox`。下文早期段落里的 `WinToolbox.exe`、`%APPDATA%\WinToolbox`、旧产品名属于历史记录，保留未改；当前版本可执行文件名为 `WildCodeToolbox.exe`，数据目录 `%APPDATA%\WildCodeToolbox`。
 
-> **当前版本 v3.8.0.0**：界面外壳从 tkinter 换成 pywebview + WebView2（见 8.12），项目源码在本仓库。
+> **当前版本 v3.9.0.0**：界面外壳从 tkinter 换成 pywebview + WebView2（见 8.12），项目源码在本仓库。
 > - v2.0：深色**玻璃拟态（毛玻璃 + 圆角卡片）**界面、导航与程序图标全面接入真实 .ico 图标、
 >   列表项支持**右键菜单**、进程/应用列表显示**真实程序图标**、**PyInstaller 单文件 exe**；
 > - v2.1：新增**右下角系统托盘**（CPU/内存占用显示、内存清理、开机自启、退出）、**无边框窗口**
@@ -46,6 +47,7 @@
 > - v3.6：主题包（四套配色各配一张背景插画，选主题整套套用）、便签归位修复、Tk 独立配置窗对齐主程序样式。见 8.17。
 > - v3.7：文件站组件——把「局域网同步」「文件站」合成一个组件：整机浏览 + 手机分片上传 + 共享文件夹 + Cloudflare Tunnel 外网入口。见 8.18。
 > - v3.8：文件夹组件（多标签翻目录 + 原地预览，只读 + 新建文件夹，`--app folder` 可独立开窗）；修 Win11 影子窗导致最小化 / 最大化 / 关闭失灵；单例唤起带回执。见 8.19。
+> - v3.9：第 8 个组件**文件搜索**（类 Everything 的本机索引 + 实时监听 + 通配符 / 扩展名 / 路径 / 范围筛选，`--app file_search` 可独立开窗）；托盘右键菜单新增**「小组件」**分组（常驻组件开/关与打开配置，文件夹 / 文件搜索直接开独立窗）；组件中心挪到导航第一位、仍是默认首页；界面按官网预览页改成一维贴边布局（52 px 标题栏 / 196 px 侧栏 / 30 px 状态栏、两列等宽组件卡、标题栏显示完整版本号）；文件搜索默认只索引系统盘并加 300 万条上限，缓存不再运行期高频整写、保存和加载不再复制整份路径缓冲。见 8.20。
 
 - 除「检查更新」和组件里需要显式开启的联网功能（GitHub / Steam 加速、文件站及其外网隧道、便签 AI 汇总）外，
   其余功能都是本机离线实现，不上传数据；
@@ -107,12 +109,13 @@ python main.py
 
 python main.py --app shelf            :: 等价命令行写法
 WildCodeToolbox.exe --app folder      :: 文件夹：走 WebView2 独立窗，标题「文件夹 · WildCode 工具箱」
+WildCodeToolbox.exe --app file_search :: 文件搜索：走 WebView2 独立窗，标题「文件搜索 · WildCode 工具箱」
 WildCodeToolbox.exe --app steam_accel :: 打包后的 exe 同样支持
 ```
 
 组件 id 就是 `plugins/` 下的目录名；不带 `--app` 时仍是完整工具箱。
 支持独立窗口的有 `space_watch`、`shelf`、`github_accel`、`steam_accel`、`shredder`（Tk 小窗）
-和 `folder`（WebView2 独立窗，见 8.19）。`file_station` 没有声明 standalone，服务跑在主工具箱外壳进程里，
+和 `folder`、`file_search`（WebView2 独立窗，见 8.19、8.20）。`file_station` 没有声明 standalone，服务跑在主工具箱外壳进程里，
 在组件中心启停。独立窗口有自己的单实例锁（`WildCodeToolbox.App.<id>`），可以和完整工具箱同时运行，
 配置都读写同一份 `%APPDATA%\WildCodeToolbox\config.json`。
 
@@ -126,16 +129,16 @@ WildCodeToolbox.exe --app steam_accel :: 打包后的 exe 同样支持
 | **应用卸载** | 读取 HKLM/HKLM32/HKCU 三条 Uninstall 注册表分支，列出已安装程序（名称/版本/发行商/大小/安装日期）；一键调起官方卸载程序、可选静默卸载、打开安装目录；列表同样用**行对象池 + 增量刷新**（见 8.4） | `winreg` + `MsiExec /I→/X` 自动改写 |
 | **文件粉碎**（组件，不占导航位） | 在资源管理器里**选中文件 / 文件夹右键「用 WildCode 粉碎」**，弹一个小窗口：①**占用检查**：用 Windows 重启管理器（Restart Manager）查出占用文件的进程；②**解除占用**：RmShutdown 关闭占用程序；③**安全粉碎**：1~7 轮随机数据覆写 + 截断 + 随机改名 + 删除；窗口里也能把文件**直接拖进来**批量加列表 | `rstrtmgr.dll` + `secrets` 随机覆写 + `tkinterdnd2` + `shell_menu`（HKCU verb） |
 | **启动项** | 枚举注册表 Run/RunOnce（HKCU/HKLM/32 位视图）与用户/公共启动文件夹；**可逆禁用**（原文备份）、启用、永久删除、新增启动项 | `winreg` + 本地备份目录 |
-| **组件中心** | **卡片化组件列表**：七个组件（后台低空间预警、项目便签、GitHub 加速、Steam 商城加速、文件粉碎右键菜单、文件站、文件夹）以卡片展示；常驻组件带开关，**默认关闭**（文件粉碎默认开，关掉即删注册表），开启 / 关闭**即时保存生效**（写入 `%APPDATA%\WildCodeToolbox\config.json`）；文件夹卡片没有开关、按钮「打开」直达，其余卡片按钮是「打开配置」进详情页（文件站的服务启停也在详情页）；**详情页**在 WebView2 外壳里，可滚动，文件站和文件夹详情页右上角有「配置说明」入口 | `plugins_host` + `plugins/`（manifest 驱动，见 3.1、8.2） |
+| **组件中心** | **卡片化组件列表**：八个组件（后台低空间预警、项目便签、GitHub 加速、Steam 商城加速、文件粉碎右键菜单、文件站、文件夹、文件搜索）以卡片展示；常驻组件带开关，**默认关闭**（文件粉碎默认开，关掉即删注册表），开启 / 关闭**即时保存生效**（写入 `%APPDATA%\WildCodeToolbox\config.json`）；文件夹、文件搜索卡片没有开关、按钮「打开」直达，其余卡片按钮是「打开配置」进详情页（文件站的服务启停也在详情页）；**详情页**在 WebView2 外壳里，可滚动，文件站、文件夹和文件搜索详情页右上角有「配置说明」入口。**导航顺序**：组件中心在第一位，也是启动后的默认首页（v3.9） | `plugins_host` + `plugins/`（manifest 驱动，见 3.1、8.2） |
 | **设置**（v3.0） | **外观**：4 套配色主题（深海 / 石墨 / 松林 / 陶土；v3.6 起每套带配套背景插画，选主题整套套用）、自定义主色、背景支持图片（PNG/JPG/WEBP/GIF 动图）、视频（mp4 / webm，带静音 / 音量 / 暂停）与 HTML 页面、四档展示方式（铺满 / 完整 / 平铺 / 居中；视频与 HTML 按实际能力置灰部分档位）、背景压暗比例；**更新**：原独立检查更新窗口并进来，自动检查开关与间隔、立即检查、发布说明、下载/校验/安装、跳过版本；**常规**：开机自启、关闭窗口行为（收托盘 / 直接退出 / 每次询问）、首次收托盘提示、托盘 CPU/内存显示 | 配色在 `webui\assets\app.css` 里是一组 CSS 变量，四套主题与自定义主色由 `app.js` 写进 `:root`；背景图由 `app.py` 按窗口尺寸裁成 `_bg.jpg`（视频走后端流，HTML 直接读页面），页面铺底、卡片半透明 + `backdrop-filter`；主题包在 `assets\themes\`（见 8.12–8.15、8.17） |
 
 系统托盘（右键图标）：显示主窗口 / 隐藏到托盘 / **显示 CPU/内存占用**（图标数值 + 底部内存条）/
-开机自启开关 / 内存清理 / 文件粉碎 / 设置 / 退出程序。关闭主窗口的行为由「设置 › 常规」决定，
+开机自启开关 / 内存清理 / **小组件**（v3.9，见 8.20）/ 退出程序。关闭主窗口的行为由「设置 › 常规」决定，
 默认收进托盘；Alt+F4 与标题栏关闭按钮走同一套规则。
 
 ### 3.1 组件一览
 
-七个组件都在组件中心里点开；每个组件是一套 `plugins/<id>/` 目录（manifest + 后台 + 界面），细节见 8.2。
+八个组件都在组件中心里点开；每个组件是一套 `plugins/<id>/` 目录（manifest + 后台 + 界面），细节见 8.2。
 
 | 组件（id） | 能做什么 | 独立窗口 | 详细说明 |
 | --- | --- | --- | --- |
@@ -146,6 +149,7 @@ WildCodeToolbox.exe --app steam_accel :: 打包后的 exe 同样支持
 | 文件粉碎（`shredder`） | 资源管理器右键「用 WildCode 粉碎」：占用检查、解除占用、1–7 轮随机覆写后删除；粉碎窗支持拖拽批量 | `--app shredder` 或 `--shred <路径>` | 8.9 |
 | 文件站（`file_station`） | 一个本地服务（默认端口 8898）同时提供整机文件浏览和手机上传；共享文件夹可设只读 / 可上传；访问码登录；外网入口走 Cloudflare Tunnel | 无独立窗，在主工具箱组件中心启停服务 | [plugins/file_station/CONFIG.md](plugins/file_station/CONFIG.md)、8.18 |
 | 文件夹（`folder`） | 本机目录浏览：左栏盘符 / 常用位置 / 书签，中间多标签列表 + 筛选排序，右栏原地预览（图片、文本、PDF、音视频、压缩包列表、exe 图标）；只读 + 新建文件夹 + 复制路径 | `--app folder`（WebView2 独立窗，标题带 WildCode 品牌位） | [plugins/folder/README.md](plugins/folder/README.md)、8.19 |
+| 文件搜索（`file_search`） | 类 Everything 的本机文件名 / 路径搜索：固定磁盘建索引缓存 + 实时监听增删改名；支持多词 AND、通配符 `*` `?`、`ext:`、`path:`、范围按盘筛、文件 / 文件夹分段、排序、显示隐藏；右键打开 / 在资源管理器中显示 / 复制路径；设置抽屉选盘、排除目录、看索引状态、重建索引 | `--app file_search`（WebView2 独立窗，标题带 WildCode 品牌位） | [plugins/file_search/README.md](plugins/file_search/README.md)、8.20 |
 
 文件站和文件夹的分工：文件站面向手机与电脑之间传文件、远程访问，要开端口；文件夹只管本机，不开端口、不走网络，关掉窗口不留后台。
 想只带部分组件发给别人时不用改代码：在 exe 旁边放一个只含所需组件的 `plugins/` 目录，会优先于包内那份（见第 10 节）。
@@ -212,7 +216,8 @@ WildCodeToolbox/（源码目录与仓库早期叫 WinToolbox，文件名沿用�
 │  ├─ steam_accel/              # Steam 加速（同上）
 │  ├─ shredder/                 # 文件粉碎（component 管右键菜单注册 / 移除，ui.py 是配置页）
 │  ├─ file_station/             # 文件站（fstation/ 服务端 + web/ 手机端页面 + CONFIG.md，见 8.18）
-│  └─ folder/                   # 文件夹（component.py + README.md，界面在 webui/assets/folder-view.js，见 8.19）
+│  ├─ folder/                   # 文件夹（component.py + README.md，界面在 webui/assets/folder-view.js，见 8.19）
+│  └─ file_search/              # 文件搜索（component.py 索引与监听 + README.md，界面在 webui/assets/search-view.js，见 8.20）
 ├─ modules/                     # 业务逻辑层（与界面完全解耦，可单独调用）
 │  ├─ common.py                 # 权限判断、字节格式化、打开目录、提权
 │  ├─ memory_cleaner.py         # 内存状态 / 内存明细计数器（待机·空闲·已修改页）/ 工作集清理 / 清空待机列表 / 文件缓存释放
@@ -1536,6 +1541,41 @@ Inno 升级只按新清单覆盖，不会主动删掉改名前留下的旧文件
 三个都盖了 `CN=WildCode` 签名，`FileVersion` 3.8.0.0。发布前检查过源码与产物：不含本机路径、个人域名、运行期配置和调试截图（`_tmp/`、`docs/` 已在 `.gitignore`）。
 
 发布地址：<https://github.com/KBrown102/wildcode-toolbox/releases/tag/v3.8.0.0>。
+
+## 8.20 文件搜索组件、托盘小组件菜单、首页顺序与界面重排（v3.9）
+
+使用说明：[plugins/file_search/README.md](plugins/file_search/README.md)（搜索页右上角「配置说明」按钮指向 GitHub 上的这份文档）。
+
+- 文件搜索（`plugins\file_search`，第 8 张卡，`alwaysOn` + `webApp` + `standalone`）：
+  - 索引：**默认只索引系统盘**，其余固定盘在设置抽屉里按需勾选（五个盘全扫实测 745 万条、约 2.1 GB 内存，所以不再默认全扫）；条目超过 300 万条会停止并提示缩小范围。扫固定磁盘（`GetDriveTypeW == DRIVE_FIXED`），默认跳过每个盘根下的 `$Recycle.Bin`、`System Volume Information`、`Config.Msi`、`$WinREAgent`、`Windows\WinSxS` 和用户在设置抽屉里排除的目录；默认不显示带隐藏 / 系统属性的条目。
+    内存里存两份路径缓冲（原始大小写 + 小写，查询直接扫小写那份），外加偏移 / 大小 / 修改时间 / 标志数组。实测 `C:\` 全盘 125 万条首次扫描 44 秒、进程峰值 361 MB、缓存 340 MB；子目录量少的盘快得多。扫描在后台线程进行，期间查询照常返回已索引部分，界面底部每 0.8 秒轮询一次进度，建完自动重跑当前查询。
+  - 实时更新：每个盘根一个监听线程阻塞在 `ReadDirectoryChangesW`（递归、64 KB 缓冲），新增 / 删除 / 改名即时写索引（改名整目录走旧前缀墓碑 + 新子树补扫）；`MODIFIED` 不处理，结果落盘前对候选前 200 条现 `os.stat` 刷新大小和修改时间并剔除已经不存在的；事件溢出或一次变动过大（>400 条）改为整盘后台重建。
+  - 缓存：`%APPDATA%\WildCodeToolbox\data\file_search\index.cache`（magic `WCFS1\n` + JSON 头 + 数组 + 路径字节），原子写入；启动时按「盘符 + 排除目录」指纹校验，匹配则直接读缓存并起监听（实测 340 MB 缓存加载约 0.1 秒），缓存文件 mtime 超过 24 小时在后台重建。只在扫描完成和正常退出时落盘，运行期不再定时整份重写；保存直接写 bytearray / array（不另拷两份路径缓冲），加载用 `readinto` 读入预分配缓冲区。
+  - 查询：无通配符时用 `bytes.find` 在 C 层扫小写缓冲（按最长词驱动，其余词在行内复核），带 `*` `?` 退回字节正则；空格分词（双引号算整词）全部 AND，`*.ext` 锚定行尾，`ext:` 排除目录，`path:` 只匹配路径，`scope` 按盘符前缀锚定。候选上限 5000 条，返回前按名称 / 路径 / 大小 / 时间排序后取前 200（最大 500）。
+  - 界面（`webui/assets/search-view.js` + `app.css` 末尾 `search-mode` 段）：顶部搜索框（160 ms 防抖、Enter 即搜、Esc 清空、↓ 进列表、`Ctrl+F`/`F3` 聚焦）→ 筛选条（全部 / 文件 / 文件夹、扩展名、范围下拉、排序 + 正倒序、显示隐藏）→ 四列表格（名称 / 所在位置 / 大小 / 修改时间，命中词高亮）→ 底部结果统计与索引状态 → 右侧设置抽屉（盘多选、排除目录增删、索引信息与缓存大小、重建索引）。右键菜单：打开、在资源管理器中显示、复制路径；`kind` / 排序 / 显示隐藏改动即时写回配置。样式沿用文件夹组件的无外框深色块，不额外套卡片边。
+  - 独立窗：`WildCodeToolbox.exe --app file_search` 走与文件夹相同的 `gui\web_single.py` + `webui\app.py` solo 外壳，标题「文件搜索 · WildCode 工具箱」，品牌位「WildCode 文件搜索」，底部「文件搜索 · 独立组件 · WildCode 工具箱」。
+  - 单测：`_tmp\test_file_search.py`（临时目录充当根，不依赖真实盘符）覆盖建立索引、多词 / 通配符 / `ext:` / `path:` / 隐藏 / 分类 / 排序、监听新增·改名·修改现读·删除·目录改名子树·新目录补扫、缓存读写与指纹拒绝、排除目录。
+- 托盘「小组件」分组（`webui\app.py start_tray` 里的 `build_widget_section` + `modules\tray.py` 的 `sections` / `_build_section`）：
+  - 按 manifest `order` 排序（`plugins_host.plugins()` 已排好；`describe()` 不带 order 字段，别拿它排）。
+  - `alwaysOn` 组件（文件夹、文件搜索）是直接项，点了调 `_open_widget_window(id)` 开独立窗口（冻结版 `exe --app <id>`，源码版 `python main.py --app <id>`）。
+  - 常驻组件是子菜单：`后台低空间预警 / GitHub 加速 / Steam 商城加速 / 文件站` 提供「启用」（勾选状态即配置里的 `enabled`，点了切反）和「打开配置…」；`项目便签` 多一项「打开便签窗口」；`文件粉碎` 提供「打开粉碎窗口」和「打开配置…」（开关就是右键菜单注册）。
+  - 「打开配置…」把主窗口叫出来，再用 `window.evaluate_js` 调 `window.WT.openWidget(id)`：`switchPage('widgets')` 后交给 `WTDetail.open(id)`。`app.js` 里 `openWidget` 已挂到 `window.WT`。
+  - 坑：pystray 的 `MenuItem` 会数回调的位置参数个数（`co_argcount`），超过 2 个直接 `ValueError`。托盘动作统一包成 0 或 2 参函数（`safe_call` 或绑定好参数的闭包），不要写 `lambda _icon=None, _item=None, _pid=pid: ...`。
+  - 排错：`modules\tray.py` 的 `TrayIcon` 现在把 `start()` 的异常记进 `last_error`，`start_tray()` 写进运行期目录的 `_tray.txt`（`started=... available=...`，失败时附 traceback）。
+- 首页与导航顺序：`webui\index.html` 里「组件中心」`nav-item` 挪到导航第一位并保持默认 `on`，状态栏提示改成「Alt+1~7 切页」。为什么以组件中心做首页：主窗口里真正天天点的功能（文件站 / 文件夹 / 搜索 / 加速 / 便签）都是组件卡，卡片上进详情页或独立窗，比先点系统功能标签再找入口短一层；内存 / 垃圾 / 进程 / 卸载 / 启动项 / 设置仍在左侧按原顺序排，Alt+数字照旧对应。
+- 实测记录（源码版、隔离 APPDATA）：主窗 `WT.openWidget('file_search')` 进入搜索页，`setup` 命中 686 条 / 21 ms；扩展名 `exe` 15 条；文件夹分段 83 条；设置抽屉 342 px；右键菜单三项；Esc 清空（输入框聚焦）与菜单关闭正常；1440 / 1180 / 960 三宽度无横向溢出；`--app file_search` 与 `--app folder` 独立窗无导航、品牌位带 WildCode；托盘菜单构建通过，`_tray.txt` 为 `started=True available=True`。用 120 万条合成路径基准：`notepad.exe` 查询 27 ms、常见词约 60–90 ms（优化前正则版本约 1 秒）。
+
+- 界面重排：整窗改成一维贴边布局（52 px 标题栏 / 196 px 侧栏 / 主区 / 30 px 状态栏，去掉四块玻璃面板缝隙）；标题栏改成品牌图标 +「WildCode 工具箱」+ 完整版本号 + 管理员胶囊 + 刷新 + 窗口按钮；侧栏拆「功能导航 / 系统」两组；组件中心改两列等宽卡片，分类改小胶囊；开关、卡片、面板、按钮、输入框、指标卡、toast 全部对齐官网预览样式。文件搜索和文件夹独立窗继承同一外壳。实测 1440×900 / 1180×760 / 960×640 七个页面和两个 solo 窗无溢出、无 console 报错。
+
+### v3.9.0.0 发版记录
+
+| 产物 | 字节 | sha256 |
+| --- | --- | --- |
+| `dist\WildCodeToolbox-Setup-3.9.0.0.exe`（安装包） | 30588664 | `ecd3b006919e2dd4137a929aedccba56809278c779d4dc551ecb5bc5d5521a48` |
+| `dist\WildCodeToolbox.exe`（便携版） | 41404688 | `41afa8dfb781e47598143e001bea6e9a436ebad584d4c278d4cd26ee800684dd` |
+| `dist\WildCodeToolbox\WildCodeToolbox.exe`（目录版） | 8866704 | `25148a7beda6c0b4c2a9f8c2c0ab510f00da3d14003ad23a4284b08ee349d9f7` |
+
+三个都盖了 `CN=WildCode` 签名，`FileVersion` 3.9.0.0。发布地址：<https://github.com/KBrown102/wildcode-toolbox/releases/tag/v3.9.0.0>。
 
 ## 9. 常见问题
 

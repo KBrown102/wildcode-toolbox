@@ -26,18 +26,28 @@ class TrayIcon:
     """系统托盘图标。"""
 
     def __init__(self, root=None, tooltip="WildCodeToolbox", actions=None,
-                 checkers=None, extra_menus=None, dispatcher=None):
+                 checkers=None, extra_menus=None, dispatcher=None, sections=None):
         self.root = root
         self.tooltip = tooltip
         self.actions = actions or {}
         self.checkers = checkers or {}
         # extra_menus: [(label, action_name), ...] —— 追加到“退出程序”之前的菜单项
         self.extra_menus = list(extra_menus or [])
+        # sections: 带子菜单的分组，形如
+        #   {"label": "小组件", "items": [
+        #       {"label": "GitHub 加速", "items": [
+        #           {"label": "启用", "action": fn, "checked": fn},
+        #           {"label": "打开配置…", "action": fn},
+        #       ]},
+        #       {"label": "文件夹", "action": fn},
+        #   ]}
+        self.sections = list(sections or [])
         # dispatcher: 回调怎么切回界面线程。Tk 版不传（走 root.after），
         # WebView2 外壳传一个直调（托盘动作里只碰 Win32 与后台模块）。
         self.dispatcher = dispatcher
         self.available = HAS_PYSTRAY
         self.icon = None
+        self.last_error = ""
         self._default_image = self._load_image()
         self._image = self._default_image
 
@@ -78,6 +88,8 @@ class TrayIcon:
             ]
             for label, action_name in self.extra_menus:
                 items.append(MenuItem(label, self._dispatch(action_name)))
+            for section in self.sections:
+                items.append(self._build_section(section))
             items.append(Menu.SEPARATOR)
             items.append(MenuItem("退出程序", self._dispatch("exit")))
             menu = Menu(*items)
@@ -85,8 +97,28 @@ class TrayIcon:
             self.icon.run_detached()
             return True
         except Exception:  # noqa: BLE001
+            import traceback
+            self.last_error = traceback.format_exc()
             self.icon = None
             return False
+
+    def _build_section(self, spec):
+        """把分组描述折成 pystray 的嵌套菜单（MenuItem 的 action 传 Menu 就是子菜单）。"""
+        children = []
+        for item in spec.get("items") or []:
+            if item.get("items") is not None:
+                children.append(self._build_section(item))
+                continue
+            action = item.get("action")
+            if action is None:
+                continue
+            kwargs = {}
+            checked = item.get("checked")
+            if checked is not None:
+                kwargs["checked"] = lambda _item=None, _fn=checked: bool(_fn())
+            menu_item = MenuItem(item.get("label") or "", action, **kwargs)
+            children.append(menu_item)
+        return MenuItem(spec.get("label") or "", Menu(*children))
 
     def _dispatch(self, name):
         """把托盘线程回调送回界面线程执行。"""

@@ -18,6 +18,7 @@
   const soloId = new URLSearchParams(location.search).get('solo') || '';
   const isSolo = !!soloId;
   let folderLoading = null;
+  let searchLoading = null;
 
   /* 文件夹界面单独一个脚本，只有点进这个组件才拉 */
   function folderScript() {
@@ -34,6 +35,23 @@
       document.head.appendChild(script);
     });
     return folderLoading;
+  }
+
+  /* 文件搜索界面同理，点进组件才拉 */
+  function searchScript() {
+    if (window.WTSearch) return Promise.resolve();
+    if (searchLoading) return searchLoading;
+    searchLoading = new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = 'assets/search-view.js';
+      script.onload = () => resolve();
+      script.onerror = () => {
+        searchLoading = null;
+        reject(new Error('search-view.js 没加载上'));
+      };
+      document.head.appendChild(script);
+    });
+    return searchLoading;
   }
 
   function brandSolo(data) {
@@ -104,7 +122,12 @@
       renderFolder(data);
       return;
     }
+    if (data.id === 'file_search') {
+      renderSearch(data);
+      return;
+    }
     $('#wd-body').classList.remove('folder-mode');
+    $('#wd-body').classList.remove('search-mode');
     $('#wd-body').innerHTML = `
       <div class="panel">
         <div class="field" style="justify-content:space-between">
@@ -127,6 +150,7 @@
   }
 
   function renderFolder(data) {
+    $('#wd-body').classList.remove('search-mode');
     $('#wd-body').classList.add('folder-mode');
     $('#wd-body').innerHTML =
       '<div class="fm" id="fm"><div class="fm-empty">正在读目录…</div></div>';
@@ -137,6 +161,22 @@
       const node = $('#fm');
       if (node) {
         node.innerHTML = `<div class="fm-empty">文件夹界面没起来：${esc(err.message || err)}</div>`;
+      }
+    });
+  }
+
+  function renderSearch(data) {
+    $('#wd-body').classList.remove('folder-mode');
+    $('#wd-body').classList.add('search-mode');
+    $('#wd-body').innerHTML =
+      '<div class="fs" id="fs"><div class="fs-boot">正在准备索引…</div></div>';
+    searchScript().then(() => {
+      if (!window.WTSearch) throw new Error('文件搜索界面没准备好');
+      return window.WTSearch.open(data);
+    }).catch(err => {
+      const node = $('#fs');
+      if (node) {
+        node.innerHTML = `<div class="fs-boot">文件搜索界面没起来：${esc(err.message || err)}</div>`;
       }
     });
   }
@@ -897,7 +937,11 @@
   if (isSolo) {
     document.body.classList.add('solo');
     if (window.PAGES && window.PAGES.widgets) {
-      window.PAGES.widgets.refresh = () => (window.WTFolder ? window.WTFolder.reload() : Promise.resolve());
+      window.PAGES.widgets.refresh = () => {
+        if (window.WTSearch) return window.WTSearch.refresh();
+        if (window.WTFolder) return window.WTFolder.reload();
+        return Promise.resolve();
+      };
     }
     setTimeout(() => open(soloId), 120);
   }
