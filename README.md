@@ -7,6 +7,12 @@
 文件粉碎（走资源管理器右键，不占导航位）。
 每个组件的能力、入口和独立窗口写法见 3.1「组件一览」。
 
+## 官网
+
+产品主页：<https://toolbox.wildcode.cn>
+
+页面源码在 [`site/`](site/)，图片素材托管在阿里云 OSS（`wildcode-img/toolbox/`）。修改 `site/` 下的文件并推送到 `main` 后，GitHub Actions 会自动发布到 GitHub Pages。
+
 > **改名说明（v3.5.0.0）**：本版由「WildCode 系统优化工具」更名为「WildCode 工具箱」（英文 WildCode Toolbox）。功能早已超出系统优化范围，图标也是工具箱造型，名称与图形对齐；仓库同步更名为 `KBrown102/wildcode-toolbox`。下文早期段落里的 `WinToolbox.exe`、`%APPDATA%\WinToolbox`、旧产品名属于历史记录，保留未改；当前版本可执行文件名为 `WildCodeToolbox.exe`，数据目录 `%APPDATA%\WildCodeToolbox`。
 
 > **当前版本 v3.9.0.0**：界面外壳从 tkinter 换成 pywebview + WebView2（见 8.12），项目源码在本仓库。

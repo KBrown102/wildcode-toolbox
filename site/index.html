@@ -1,0 +1,1227 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WildCode 工具箱 — Windows 系统清理、加速与文件互传 | 野码</title>
+<meta name="description" content="WildCode 工具箱是 WildCode 野码出品的 Windows 工具箱：内存清理、垃圾清理、进程管理、应用卸载、启动项，外加低空间预警、项目便签、GitHub / Steam 加速、文件粉碎、文件站、文件夹、文件搜索八个组件。">
+<meta property="og:title" content="WildCode 工具箱 — 电脑里那些零碎活，一个箱子装下">
+<meta property="og:description" content="六个系统功能页，八个随手可用的小组件。Python 内核 + WebView2 界面，安装包 29 MB，除显式联网功能外全部本机离线。">
+<link rel="icon" type="image/png" href="https://wildcode-img.oss-cn-chengdu.aliyuncs.com/toolbox/icon-toolbox.png">
+<link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Syne:wght@500;600;700;800&family=Noto+Sans+SC:wght@300;400;500;700;900&display=swap">
+<style>
+/* ============ 基础 ============ */
+:root{
+  --bg:#060A11;
+  --bg-2:#0A111C;
+  --ink:#ECF2FB;
+  --dim:#93A3B8;
+  --faint:#5E6D82;
+  --blue:#6F93CD;
+  --blue-hi:#9DBBF0;
+  --green:#68A089;
+  --amber:#BD875E;
+  --line:rgba(214,228,246,.1);
+  --line-soft:rgba(214,228,246,.06);
+  --card:rgba(13,20,32,.72);
+  --font-disp:'Syne','Noto Sans SC',sans-serif;
+  --font-body:'Noto Sans SC',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --maxw:1180px;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  background:var(--bg);color:var(--ink);font-family:var(--font-body);font-weight:300;line-height:1.7;
+  overflow-x:hidden;-webkit-font-smoothing:antialiased;
+}
+body::before{
+  content:"";position:fixed;inset:0;z-index:0;pointer-events:none;
+  background:
+    radial-gradient(920px 540px at 14% -8%,rgba(111,147,205,.24),transparent 62%),
+    radial-gradient(760px 480px at 90% 4%,rgba(104,160,137,.16),transparent 60%),
+    linear-gradient(rgba(214,228,246,.022) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(214,228,246,.022) 1px,transparent 1px);
+  background-size:auto,auto,56px 56px,56px 56px;
+  mask-image:linear-gradient(#000 0%,#000 52%,transparent 100%);
+  -webkit-mask-image:linear-gradient(#000 0%,#000 52%,transparent 100%);
+}
+a{color:inherit;text-decoration:none}
+button{font-family:inherit;border:none;background:none;color:inherit;cursor:pointer}
+img{display:block;max-width:100%}
+:focus-visible{outline:2px solid var(--blue-hi);outline-offset:3px;border-radius:4px}
+::selection{background:var(--blue);color:#06101C}
+.wrap{position:relative;z-index:2;max-width:var(--maxw);margin:0 auto;padding:0 28px}
+
+/* ============ 导航 ============ */
+.nav{position:fixed;top:0;left:0;right:0;z-index:50;transition:background .3s,border-color .3s,backdrop-filter .3s;border-bottom:1px solid transparent}
+.nav.scrolled{background:rgba(6,10,17,.8);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-bottom-color:var(--line-soft)}
+.nav-inner{max-width:var(--maxw);margin:0 auto;padding:0 28px;height:66px;display:flex;align-items:center;gap:24px}
+.brand{display:flex;align-items:center;gap:10px;font-family:var(--font-disp);font-weight:700;font-size:16px;white-space:nowrap}
+.brand img{width:32px;height:32px;border-radius:7px;background:#EAF1FB}
+.brand small{font-family:var(--font-body);font-weight:400;font-size:11px;color:var(--dim);letter-spacing:.14em;margin-left:2px}
+.nav-links{display:flex;align-items:center;gap:4px;margin-left:auto}
+.nav-links a{padding:7px 12px;border-radius:8px;font-size:14px;color:var(--dim);transition:color .2s,background .2s}
+.nav-links a:hover{color:var(--ink);background:rgba(214,228,246,.06)}
+.nav-links a.nav-gh{display:inline-flex;align-items:center;gap:6px}
+.nav-links a.nav-dl{
+  margin-left:8px;padding:8px 16px;border-radius:10px;font-size:14px;font-weight:500;
+  background:linear-gradient(135deg,#8FB0E8,#5C82C0);color:#06101C;box-shadow:0 6px 22px rgba(111,147,205,.34);
+  transition:transform .2s,box-shadow .2s;
+}
+.nav-links a.nav-dl:hover{transform:translateY(-1px);box-shadow:0 10px 28px rgba(111,147,205,.46);background:linear-gradient(135deg,#8FB0E8,#5C82C0);color:#06101C}
+.nav-burger{display:none;width:38px;height:38px;border-radius:9px;border:1px solid var(--line);margin-left:auto;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+.nav-burger span{width:16px;height:1.5px;background:var(--ink);border-radius:2px}
+
+/* ============ Hero ============ */
+.hero{padding:124px 0 20px;position:relative;z-index:2}
+.hero-head{text-align:center;max-width:860px;margin:0 auto 42px}
+.kicker{
+  display:inline-flex;align-items:center;gap:9px;padding:6px 14px;border-radius:999px;
+  border:1px solid rgba(157,187,240,.3);background:rgba(111,147,205,.12);
+  font-size:12px;letter-spacing:.16em;color:var(--blue-hi);text-transform:uppercase;font-family:var(--font-disp);font-weight:600;
+}
+.kicker i{width:6px;height:6px;border-radius:50%;background:var(--blue-hi);box-shadow:0 0 10px var(--blue-hi);animation:blink 2.4s ease-in-out infinite}
+@keyframes blink{50%{opacity:.35}}
+.hero h1{font-size:clamp(32px,5vw,62px);line-height:1.18;font-weight:900;letter-spacing:-.01em;margin:22px 0 18px}
+.hero h1 em{font-style:normal;background:linear-gradient(100deg,#B9D2FA 0%,#6F93CD 46%,#7FC4AC 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero-sub{font-size:clamp(15px,1.6vw,18px);color:var(--dim);max-width:660px;margin:0 auto}
+.hero-cta{display:flex;justify-content:center;flex-wrap:wrap;gap:12px;margin-top:28px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;padding:13px 26px;border-radius:13px;font-size:15px;font-weight:500;transition:transform .2s,box-shadow .2s,background .2s,border-color .2s}
+.btn svg{flex:none}
+.btn-primary{background:linear-gradient(135deg,#93B4EC,#5C82C0);color:#06101C;box-shadow:0 10px 30px rgba(111,147,205,.36)}
+.btn-primary:hover{transform:translateY(-2px);box-shadow:0 16px 38px rgba(111,147,205,.48)}
+.btn-ghost{border:1px solid var(--line);background:rgba(214,228,246,.035);color:var(--ink)}
+.btn-ghost:hover{background:rgba(214,228,246,.08);border-color:rgba(214,228,246,.22)}
+.hero-meta{display:flex;justify-content:center;flex-wrap:wrap;gap:8px 22px;margin-top:18px;font-size:12.5px;color:var(--faint)}
+.hero-meta span{display:inline-flex;align-items:center;gap:6px}
+.hero-meta i{width:4px;height:4px;border-radius:50%;background:var(--blue)}
+
+/* ============ 应用演示壳 ============ */
+.app-stage{max-width:1100px;margin:0 auto}
+.app{
+  --a-base:#0d1420;--a-panel:#121c2c;--a-accent:#6f93cd;--a-dim:.46;
+  position:relative;border-radius:18px;overflow:hidden;border:1px solid rgba(214,228,246,.14);
+  background:var(--a-base);box-shadow:0 44px 110px -22px rgba(0,0,0,.9),0 0 0 1px rgba(0,0,0,.5),0 0 100px -36px rgba(111,147,205,.4);
+  transition:background .4s;isolation:isolate;
+}
+.app[data-theme="deep"]{--a-base:#0d1420;--a-panel:#121c2c;--a-accent:#6f93cd;--a-dim:.46}
+.app[data-theme="graphite"]{--a-base:#111316;--a-panel:#181b20;--a-accent:#8a95a6;--a-dim:.46}
+.app[data-theme="pine"]{--a-base:#0e1413;--a-panel:#15201d;--a-accent:#68a089;--a-dim:.48}
+.app[data-theme="clay"]{--a-base:#141110;--a-panel:#1e1917;--a-accent:#bd875e;--a-dim:.48}
+.app-bgs{position:absolute;inset:0;z-index:0}
+.app-bgs img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .6s ease}
+.app[data-theme="deep"] .ab-deep,.app[data-theme="graphite"] .ab-graphite,.app[data-theme="pine"] .ab-pine,.app[data-theme="clay"] .ab-clay{opacity:1}
+.app-dim{position:absolute;inset:0;z-index:1;background:#04070C;opacity:var(--a-dim);transition:opacity .3s}
+.app-win{position:relative;z-index:2;display:flex;flex-direction:column;min-height:620px}
+.app-titlebar{display:flex;align-items:center;gap:10px;padding:13px 18px;border-bottom:1px solid rgba(214,228,246,.08);background:color-mix(in srgb,var(--a-base) 52%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.app-titlebar img{width:28px;height:28px;border-radius:7px;background:#EAF1FB;padding:1px}
+.app-titlebar b{font-size:15px;font-weight:700;letter-spacing:.01em}
+.app-titlebar .ver{font-size:11px;color:rgba(236,242,251,.5);margin-left:2px}
+.at-right{margin-left:auto;display:flex;align-items:center;gap:10px}
+.admin-badge{display:inline-flex;align-items:center;gap:6px;font-size:11px;color:var(--blue-hi);padding:4px 10px;border-radius:999px;background:rgba(111,147,205,.14);border:1px solid rgba(157,187,240,.28)}
+.admin-badge i{width:5px;height:5px;border-radius:50%;background:var(--blue-hi);box-shadow:0 0 6px var(--blue-hi)}
+.at-btn{font-size:11px;padding:5px 11px;border-radius:8px;border:1px solid rgba(214,228,246,.14);background:rgba(214,228,246,.06);color:rgba(236,242,251,.8);transition:.2s}
+.at-btn:hover{background:rgba(214,228,246,.12);color:#fff}
+.at-dots{display:flex;gap:14px;font-size:12px;color:rgba(236,242,251,.5);margin-left:4px;letter-spacing:.05em}
+.app-body{display:grid;grid-template-columns:196px 1fr;flex:1;min-height:0}
+.app-side{padding:14px 12px;border-right:1px solid rgba(214,228,246,.08);background:color-mix(in srgb,var(--a-base) 58%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);display:flex;flex-direction:column;gap:3px}
+.as-label{font-size:10px;letter-spacing:.14em;color:rgba(236,242,251,.4);padding:4px 10px 8px}
+.as-item{display:flex;align-items:center;gap:9px;width:100%;text-align:left;padding:9px 10px;border-radius:9px;font-size:12.5px;color:rgba(236,242,251,.7);transition:background .2s,color .2s}
+.as-item svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.as-item:hover{background:rgba(214,228,246,.07);color:#F4F8FD}
+.as-item.active{background:color-mix(in srgb,var(--a-accent) 28%,transparent);color:#fff;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--a-accent) 50%,transparent)}
+.as-tip{margin-top:auto;padding:14px 10px 4px;font-size:10px;line-height:1.7;color:rgba(236,242,251,.42)}
+.app-main{padding:18px 22px 16px;display:flex;flex-direction:column;min-width:0}
+.ap-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.ap-head h3{font-size:17px;font-weight:700}
+.ap-head p{font-size:11.5px;color:rgba(236,242,251,.52)}
+.ap-view{display:none;animation:viewIn .3s ease;flex:1;min-height:0}
+.ap-view.active{display:block}
+@keyframes viewIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.app-status{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 18px;border-top:1px solid rgba(214,228,246,.08);font-size:10.5px;color:rgba(236,242,251,.52);background:color-mix(in srgb,var(--a-base) 52%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.panel{background:color-mix(in srgb,var(--a-panel) 72%,transparent);border:1px solid rgba(214,228,246,.09);border-radius:13px;padding:14px 16px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+
+/* 组件中心 */
+.hub-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.hub-card{background:color-mix(in srgb,var(--a-panel) 76%,transparent);border:1px solid rgba(214,228,246,.09);border-radius:13px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;transition:border-color .25s,transform .25s;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.hub-card:hover{border-color:color-mix(in srgb,var(--a-accent) 52%,transparent);transform:translateY(-1px)}
+.hub-top{display:flex;align-items:center;gap:9px}
+.hub-ico{width:30px;height:30px;border-radius:9px;flex:none;display:flex;align-items:center;justify-content:center;background:rgba(214,228,246,.08);border:1px solid rgba(214,228,246,.12)}
+.hub-ico svg{width:15px;height:15px;stroke:var(--a-accent);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.hub-top b{font-size:13px;font-weight:600}
+.hub-tag{font-size:9.5px;padding:1px 7px;border-radius:999px;border:1px solid rgba(214,228,246,.12);color:rgba(236,242,251,.52);margin-left:2px;white-space:nowrap}
+.hub-top .switch{margin-left:auto}
+.hub-desc{font-size:11px;line-height:1.65;color:rgba(236,242,251,.6);min-height:36px}
+.hub-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:10.5px;color:rgba(236,242,251,.46);margin-top:auto}
+.hub-foot .state{display:inline-flex;align-items:center;gap:5px}
+.hub-foot .state i{width:5px;height:5px;border-radius:50%;background:var(--a-accent);box-shadow:0 0 6px var(--a-accent)}
+.hub-foot .state.off i{background:rgba(236,242,251,.28);box-shadow:none}
+.hub-link{color:var(--a-accent);font-size:10.5px;white-space:nowrap}
+.hub-link:hover{text-decoration:underline}
+.switch{position:relative;width:36px;height:20px;border-radius:999px;background:rgba(214,228,246,.16);flex:none;transition:background .2s;cursor:pointer}
+.switch::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#F2F7FC;transition:transform .2s}
+.switch[aria-checked="true"]{background:var(--a-accent)}
+.switch[aria-checked="true"]::after{transform:translateX(16px)}
+
+/* 内存清理 */
+.mem-top{display:grid;grid-template-columns:1.05fr .95fr;gap:12px;margin-bottom:12px}
+.mem-hero{display:flex;align-items:center;gap:18px}
+.mem-ring{position:relative;width:112px;height:112px;flex:none}
+.mem-ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.mem-ring circle{fill:none;stroke-width:9}
+.mem-ring .track{stroke:rgba(214,228,246,.1)}
+.mem-ring .fill{stroke:var(--a-accent);stroke-linecap:round;stroke-dasharray:289;stroke-dashoffset:110;transition:stroke-dashoffset 1s ease}
+.mem-ring .pct{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1}
+.mem-ring .pct b{font-family:var(--font-disp);font-size:24px;font-weight:700}
+.mem-ring .pct span{font-size:9.5px;color:rgba(236,242,251,.5);letter-spacing:.06em}
+.mem-info{flex:1;min-width:0}
+.mem-info h4{font-size:13px;font-weight:600;margin-bottom:8px}
+.mem-bar{height:8px;border-radius:5px;overflow:hidden;background:rgba(214,228,246,.1);display:flex}
+.mem-bar i{display:block;height:100%;transition:width 1s ease}
+.mem-bar .u{background:linear-gradient(90deg,var(--a-accent),#9DBBF0)}
+.mem-bar .c{background:rgba(157,187,240,.32)}
+.mem-legend{display:flex;gap:14px;flex-wrap:wrap;font-size:10.5px;color:rgba(236,242,251,.56);margin-top:9px}
+.mem-legend span{display:inline-flex;align-items:center;gap:5px}
+.mem-legend i{width:7px;height:7px;border-radius:2px}
+.mem-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.mem-stat{background:rgba(8,12,18,.34);border:1px solid rgba(214,228,246,.08);border-radius:10px;padding:9px 11px}
+.mem-stat small{display:block;font-size:10px;color:rgba(236,242,251,.48)}
+.mem-stat b{font-family:var(--font-disp);font-size:16px;font-weight:700}
+.mem-stat b span{font-size:10px;font-weight:400;color:rgba(236,242,251,.5);margin-left:3px}
+.mem-actions{display:flex;gap:9px;flex-wrap:wrap;margin-bottom:12px}
+.a-btn{padding:8px 16px;border-radius:9px;font-size:12px;font-weight:500;transition:.2s;border:1px solid transparent}
+.a-btn.primary{background:var(--a-accent);color:#08111C}
+.a-btn.primary:hover{filter:brightness(1.1)}
+.a-btn.ghost{border-color:rgba(214,228,246,.14);background:rgba(214,228,246,.05);color:rgba(236,242,251,.8)}
+.a-btn.ghost:hover{background:rgba(214,228,246,.1);color:#fff}
+.a-btn:disabled{opacity:.55;cursor:default}
+.mem-list .mrow{display:grid;grid-template-columns:1fr 70px 120px;align-items:center;gap:10px;padding:8px 4px;border-bottom:1px solid rgba(214,228,246,.06);font-size:11.5px}
+.mem-list .mrow:last-child{border-bottom:none}
+.mrow .mname{display:flex;align-items:center;gap:8px;min-width:0}
+.mrow .mname i{width:20px;height:20px;border-radius:5px;flex:none;display:flex;align-items:center;justify-content:center;font-size:9px;font-style:normal;font-weight:700;background:rgba(214,228,246,.1);color:rgba(236,242,251,.72)}
+.mrow .mname span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:rgba(236,242,251,.82)}
+.mrow .mval{font-family:var(--font-disp);font-size:11px;color:rgba(236,242,251,.72);text-align:right}
+.mrow .mbar{height:5px;border-radius:3px;background:rgba(214,228,246,.1);overflow:hidden}
+.mrow .mbar i{display:block;height:100%;border-radius:3px;background:var(--a-accent);opacity:.8}
+
+/* 垃圾清理 */
+.junk-done{display:flex;align-items:center;gap:16px;margin-bottom:12px}
+.junk-check{width:46px;height:46px;border-radius:50%;background:var(--green);display:flex;align-items:center;justify-content:center;flex:none}
+.junk-check svg{width:22px;height:22px;stroke:#07130F;fill:none;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.junk-done h4{font-size:17px;font-weight:700}
+.junk-done h4 b{color:var(--blue-hi);font-family:var(--font-disp)}
+.junk-done p{font-size:11px;color:rgba(236,242,251,.52);margin-top:2px}
+.junk-cards{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin:12px 0}
+.junk-card{background:color-mix(in srgb,var(--a-panel) 74%,transparent);border:1px solid rgba(214,228,246,.09);border-radius:11px;padding:11px 12px}
+.junk-card small{display:flex;align-items:center;gap:5px;font-size:10px;color:rgba(236,242,251,.55)}
+.junk-card small i{width:5px;height:5px;border-radius:50%;background:var(--amber)}
+.junk-card b{display:block;font-family:var(--font-disp);font-size:15px;font-weight:700;margin:4px 0 2px}
+.junk-card span{font-size:10px;color:rgba(236,242,251,.48)}
+.junk-note{font-size:11px;color:rgba(236,242,251,.52);margin-top:10px;line-height:1.7}
+.junk-scan{display:none;padding:26px 0 10px}
+.junk-scan.show{display:block}
+.junk-done.hide{display:none}
+.scan-label{display:flex;justify-content:space-between;font-size:11.5px;color:rgba(236,242,251,.62);margin-bottom:8px}
+.scan-track{height:6px;border-radius:4px;background:rgba(214,228,246,.1);overflow:hidden}
+.scan-track i{display:block;height:100%;width:0;border-radius:4px;background:linear-gradient(90deg,var(--a-accent),#9DBBF0);transition:width .18s linear}
+.scan-file{font-size:10.5px;color:rgba(236,242,251,.42);margin-top:8px;font-family:ui-monospace,Consolas,monospace}
+
+/* 进程 / 卸载 / 启动项 表格 */
+.tbl-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:9px}
+.tbl-search{display:flex;align-items:center;gap:7px;padding:6px 11px;border-radius:8px;background:rgba(8,12,18,.4);border:1px solid rgba(214,228,246,.09);font-size:11px;color:rgba(236,242,251,.42);min-width:170px}
+.tbl-search svg{width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:1.8}
+.tbl-count{margin-left:auto;font-size:10.5px;color:rgba(236,242,251,.46)}
+.tbl{border:1px solid rgba(214,228,246,.09);border-radius:12px;overflow:hidden;background:color-mix(in srgb,var(--a-panel) 62%,transparent)}
+.trow{display:grid;align-items:center;gap:10px;padding:9px 14px;font-size:11.5px;border-bottom:1px solid rgba(214,228,246,.06);transition:background .2s}
+.trow:last-child{border-bottom:none}
+.trow.head{font-size:10px;letter-spacing:.04em;color:rgba(236,242,251,.44);background:rgba(8,12,18,.34);padding:7px 14px}
+.trow:not(.head):hover{background:rgba(214,228,246,.05)}
+.trow.proc{grid-template-columns:1.5fr .5fr .55fr .65fr .7fr}
+.trow.uninst{grid-template-columns:1.5fr .75fr .6fr .7fr .65fr}
+.trow.startup{grid-template-columns:1.6fr .9fr .7fr .55fr}
+.trow .cell{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:rgba(236,242,251,.78)}
+.trow .cell.name{display:flex;align-items:center;gap:8px;color:#EEF5FD}
+.trow .app-ic{width:20px;height:20px;border-radius:5px;flex:none;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;background:rgba(214,228,246,.1);color:rgba(236,242,251,.76)}
+.trow .num{font-family:var(--font-disp);font-size:10.5px;color:rgba(236,242,251,.65);text-align:right}
+.trow .pill{font-size:9.5px;padding:2px 7px;border-radius:999px;border:1px solid rgba(214,228,246,.12);color:rgba(236,242,251,.6);width:fit-content}
+.trow .pill.protect{border-color:rgba(157,187,240,.3);color:var(--blue-hi);background:rgba(111,147,205,.12)}
+.trow .pill.off{border-color:rgba(189,135,94,.34);color:#E0AE84;background:rgba(189,135,94,.12)}
+.trow .pill.on{border-color:rgba(104,160,137,.36);color:#8ED9BC;background:rgba(104,160,137,.13)}
+.row-btn{font-size:10px;padding:3px 9px;border-radius:7px;border:1px solid rgba(214,228,246,.14);background:rgba(214,228,246,.05);color:rgba(236,242,251,.76);transition:.2s;justify-self:start}
+.row-btn:hover{background:rgba(214,228,246,.12);color:#fff}
+.startup-name{display:flex;align-items:center;gap:8px}
+.startup-name .switch{width:32px;height:18px}
+.startup-name .switch::after{width:14px;height:14px}
+.startup-name .switch[aria-checked="true"]::after{transform:translateX(14px)}
+.empty-tip{font-size:10.5px;color:rgba(236,242,251,.42);padding:10px 2px 0}
+
+/* 设置 */
+.set-look{display:grid;grid-template-columns:1.1fr .9fr;gap:12px}
+.theme-row{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.tcard{position:relative;border-radius:10px;overflow:hidden;border:1px solid rgba(214,228,246,.12);aspect-ratio:16/10;padding:0;transition:transform .2s,border-color .2s;cursor:pointer}
+.tcard img{width:100%;height:100%;object-fit:cover}
+.tcard span{position:absolute;left:0;right:0;bottom:0;padding:14px 7px 5px;font-size:10.5px;color:#F2F7FD;background:linear-gradient(transparent,rgba(0,0,0,.8));text-align:left}
+.tcard:hover{transform:translateY(-2px)}
+.tcard.on{border-color:var(--a-accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--a-accent) 36%,transparent)}
+.tcard.on::before{content:"";position:absolute;top:5px;right:5px;width:13px;height:13px;border-radius:50%;background:var(--a-accent);box-shadow:0 0 0 3px rgba(0,0,0,.36);z-index:2}
+.set-line{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:11px}
+.set-line small{font-size:10.5px;color:rgba(236,242,251,.5);margin-right:2px}
+.seg{display:inline-flex;padding:2px;border-radius:9px;background:rgba(8,12,18,.4);border:1px solid rgba(214,228,246,.09);gap:2px}
+.seg button{font-size:10.5px;padding:4px 10px;border-radius:7px;color:rgba(236,242,251,.58);transition:.2s}
+.seg button:hover{color:#fff}
+.seg button.on{background:color-mix(in srgb,var(--a-accent) 32%,transparent);color:#fff}
+.set-tg{display:flex;flex-direction:column;gap:1px}
+.set-tg .tg{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 2px;border-bottom:1px solid rgba(214,228,246,.06)}
+.set-tg .tg:last-child{border-bottom:none}
+.set-tg b{display:block;font-size:11.5px;font-weight:500;color:#EEF5FD}
+.set-tg small{display:block;font-size:9.5px;color:rgba(236,242,251,.44);margin-top:1px;line-height:1.5}
+.range-row{display:flex;align-items:center;gap:8px;margin-top:9px;font-size:10.5px;color:rgba(236,242,251,.52)}
+.range-row input{flex:1;accent-color:var(--a-accent);height:3px}
+.app-toast{position:absolute;right:20px;bottom:48px;z-index:8;padding:9px 16px;border-radius:10px;font-size:12px;background:rgba(8,13,19,.94);border:1px solid color-mix(in srgb,var(--a-accent) 58%,transparent);color:#F2F8FD;opacity:0;transform:translateY(8px);transition:opacity .25s,transform .25s;pointer-events:none;box-shadow:0 12px 30px rgba(0,0,0,.55)}
+.app-toast.show{opacity:1;transform:none}
+.app-hint{text-align:center;font-size:12px;color:var(--faint);margin-top:14px}
+.app-hint kbd{font-family:var(--font-disp);font-size:10.5px;padding:1px 6px;border-radius:5px;border:1px solid var(--line);background:rgba(214,228,246,.05);color:var(--dim)}
+
+/* ============ 通用区块 ============ */
+.section{padding:92px 0}
+.sec-head{max-width:700px;margin-bottom:44px}
+.sec-head.center{margin-left:auto;margin-right:auto;text-align:center}
+.sec-tag{display:inline-flex;align-items:center;gap:10px;font-family:var(--font-disp);font-size:11.5px;font-weight:600;letter-spacing:.3em;text-transform:uppercase;color:var(--blue-hi);margin-bottom:14px}
+.sec-tag::before{content:"";width:22px;height:1px;background:var(--blue-hi);opacity:.7}
+.sec-head.center .sec-tag::after{content:"";width:22px;height:1px;background:var(--blue-hi);opacity:.7}
+.sec-head h2{font-size:clamp(26px,3.4vw,40px);line-height:1.26;font-weight:900;letter-spacing:-.01em}
+.sec-head p{color:var(--dim);margin-top:14px;font-size:15px}
+
+/* 数据条 */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--line-soft);border:1px solid var(--line);border-radius:18px;overflow:hidden;margin-top:64px}
+.stat{background:rgba(9,15,25,.88);padding:26px 24px}
+.stat b{display:block;font-family:var(--font-disp);font-weight:700;font-size:clamp(22px,2.5vw,30px);line-height:1.2}
+.stat b span{font-size:.55em;font-weight:500;color:var(--dim);margin-left:4px;font-family:var(--font-body)}
+.stat p{font-size:12.5px;color:var(--dim);margin-top:6px}
+
+/* 核心功能 6 卡 */
+.features{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.fcard{border:1px solid var(--line);border-radius:18px;background:var(--card);padding:24px;transition:transform .3s,border-color .3s,box-shadow .3s;display:flex;flex-direction:column}
+.fcard:hover{transform:translateY(-4px);border-color:rgba(157,187,240,.36);box-shadow:0 24px 60px -24px rgba(0,0,0,.8)}
+.ficon{width:38px;height:38px;border-radius:11px;display:flex;align-items:center;justify-content:center;background:rgba(111,147,205,.14);border:1px solid rgba(157,187,240,.24);margin-bottom:16px}
+.ficon svg{width:18px;height:18px;stroke:var(--blue-hi);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.fcard h3{font-size:17px;font-weight:700;margin-bottom:8px;display:flex;align-items:center;gap:9px}
+.fcard h3 small{font-family:var(--font-disp);font-size:10px;font-weight:600;letter-spacing:.14em;color:var(--faint);text-transform:uppercase}
+.fcard p{font-size:13.5px;color:var(--dim);line-height:1.78}
+.fcard ul{list-style:none;margin-top:14px;display:flex;flex-direction:column;gap:6px}
+.fcard li{font-size:12.5px;color:var(--dim);padding-left:14px;position:relative;line-height:1.65}
+.fcard li::before{content:"";position:absolute;left:0;top:.68em;width:5px;height:5px;border-radius:50%;background:var(--blue);opacity:.8}
+
+/* 八个组件 bento */
+.comps{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.comp{border:1px solid var(--line);border-radius:18px;background:var(--card);padding:20px;display:flex;flex-direction:column;gap:9px;transition:transform .3s,border-color .3s,box-shadow .3s;position:relative;overflow:hidden}
+.comp::after{content:"";position:absolute;right:-40px;top:-40px;width:120px;height:120px;border-radius:50%;background:radial-gradient(circle,rgba(111,147,205,.16),transparent 68%);pointer-events:none}
+.comp:hover{transform:translateY(-4px);border-color:rgba(157,187,240,.34);box-shadow:0 22px 50px -24px rgba(0,0,0,.8)}
+.comp-top{display:flex;align-items:center;gap:10px}
+.comp-ico{width:34px;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center;background:rgba(111,147,205,.14);border:1px solid rgba(157,187,240,.22);flex:none}
+.comp-ico svg{width:16px;height:16px;stroke:var(--blue-hi);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.comp-top b{font-size:15px;font-weight:700}
+.comp-tag{font-size:9.5px;padding:1px 7px;border-radius:999px;border:1px solid rgba(214,228,246,.13);color:var(--dim);margin-left:auto;white-space:nowrap}
+.comp p{font-size:12.5px;color:var(--dim);line-height:1.72}
+.comp .cfoot{margin-top:auto;padding-top:8px;display:flex;gap:6px;flex-wrap:wrap}
+.comp .cfoot span{font-size:10px;padding:2px 8px;border-radius:999px;background:rgba(214,228,246,.05);border:1px solid var(--line-soft);color:var(--dim)}
+
+/* 外观主题带 */
+.look-band{display:grid;grid-template-columns:.9fr 1.1fr;gap:36px;align-items:center;border:1px solid var(--line);border-radius:24px;padding:40px;background:radial-gradient(620px 320px at 0% 0%,rgba(111,147,205,.16),transparent 70%),var(--card)}
+.look-band h2{font-size:clamp(24px,2.8vw,34px);font-weight:900;line-height:1.3;margin-bottom:12px}
+.look-band p{font-size:14px;color:var(--dim);line-height:1.8}
+.look-band .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:16px}
+.chip{font-size:11.5px;padding:4px 10px;border-radius:999px;border:1px solid var(--line);color:var(--dim);background:rgba(214,228,246,.03)}
+.chip.tone{border-color:rgba(157,187,240,.3);color:var(--blue-hi);background:rgba(111,147,205,.1)}
+.look-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.look-card{position:relative;border-radius:14px;overflow:hidden;border:1px solid var(--line);aspect-ratio:16/9}
+.look-card img{width:100%;height:100%;object-fit:cover;filter:brightness(1.45) saturate(1.2);transition:transform .6s}
+.tcard img{filter:brightness(1.35) saturate(1.15)}
+.look-card:hover img{transform:scale(1.05)}
+.look-card span{position:absolute;left:0;right:0;bottom:0;padding:26px 12px 9px;font-size:13px;font-weight:500;background:linear-gradient(transparent,rgba(2,6,10,.86));display:flex;justify-content:space-between;align-items:baseline}
+.look-card span small{font-size:10px;font-weight:400;color:rgba(236,244,252,.62)}
+
+/* 安全 */
+.safety{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.scard{border:1px solid var(--line);border-radius:16px;background:var(--card);padding:22px}
+.scard .no{font-family:var(--font-disp);font-size:11px;letter-spacing:.14em;color:var(--blue-hi);opacity:.8}
+.scard h4{font-size:15px;font-weight:700;margin:7px 0 7px}
+.scard p{font-size:12.5px;color:var(--dim);line-height:1.75}
+.safety-note{text-align:center;font-size:12.5px;color:var(--faint);margin-top:20px}
+
+/* 下载 */
+.download{position:relative;border-radius:24px;overflow:hidden;border:1px solid rgba(157,187,240,.26);background:radial-gradient(600px 320px at 10% 0%,rgba(111,147,205,.3),transparent 70%),radial-gradient(520px 300px at 92% 100%,rgba(104,160,137,.22),transparent 70%),rgba(11,18,29,.88);padding:52px 48px;display:grid;grid-template-columns:1.1fr .9fr;gap:36px;align-items:center}
+.dl-left{display:flex;gap:20px;align-items:flex-start}
+.dl-icon{width:78px;height:78px;border-radius:18px;flex:none;background:#EAF1FB;padding:4px;box-shadow:0 14px 34px rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.16)}
+.dl-left h2{font-size:clamp(24px,2.8vw,34px);font-weight:900;line-height:1.25;margin-bottom:10px}
+.dl-left p{font-size:14px;color:var(--dim);max-width:490px}
+.dl-meta{display:flex;flex-wrap:wrap;gap:7px;margin-top:16px}
+.dl-right{display:flex;flex-direction:column;gap:10px}
+.dl-btn{display:flex;align-items:center;gap:14px;padding:15px 20px;border-radius:14px;text-align:left;transition:transform .2s,box-shadow .2s,background .2s,border-color .2s}
+.dl-btn svg{width:22px;height:22px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.dl-btn b{display:block;font-size:15px;font-weight:600;line-height:1.3}
+.dl-btn small{display:block;font-size:11.5px;opacity:.72;margin-top:2px}
+.dl-btn.primary{background:linear-gradient(135deg,#98B8EE,#5C82C0);color:#06101C;box-shadow:0 14px 36px rgba(111,147,205,.36)}
+.dl-btn.primary:hover{transform:translateY(-2px);box-shadow:0 20px 44px rgba(111,147,205,.48)}
+.dl-btn.secondary{border:1px solid var(--line);background:rgba(214,228,246,.04);color:var(--ink)}
+.dl-btn.secondary:hover{background:rgba(214,228,246,.09);border-color:rgba(214,228,246,.24);transform:translateY(-1px)}
+.dl-note{font-size:11.5px;color:var(--faint);line-height:1.7;margin-top:4px}
+.dl-note a{color:var(--blue-hi);border-bottom:1px dashed rgba(157,187,240,.4)}
+
+/* FAQ */
+.faq{max-width:840px;margin:0 auto;display:flex;flex-direction:column;gap:10px}
+.faq details{border:1px solid var(--line);border-radius:14px;background:rgba(12,19,31,.68);overflow:hidden;transition:border-color .25s,background .25s}
+.faq details[open]{border-color:rgba(157,187,240,.32);background:rgba(14,23,37,.84)}
+.faq summary{list-style:none;cursor:pointer;padding:18px 22px;display:flex;align-items:center;gap:14px;font-size:15px;font-weight:500}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary .plus{width:20px;height:20px;border-radius:50%;border:1px solid var(--line);position:relative;flex:none;margin-left:auto;transition:background .25s,border-color .25s}
+.faq summary .plus::before,.faq summary .plus::after{content:"";position:absolute;left:50%;top:50%;background:var(--blue-hi);transform:translate(-50%,-50%);transition:opacity .2s}
+.faq summary .plus::before{width:9px;height:1.5px}
+.faq summary .plus::after{width:1.5px;height:9px}
+.faq details[open] summary .plus{background:rgba(111,147,205,.22);border-color:rgba(157,187,240,.42)}
+.faq details[open] summary .plus::after{opacity:0}
+.faq .ans{padding:0 22px 20px;font-size:13.5px;color:var(--dim);line-height:1.85}
+.faq .ans code{font-family:ui-monospace,Consolas,monospace;font-size:12px;padding:1px 6px;border-radius:5px;background:rgba(214,228,246,.07);color:#CFE0EC}
+
+/* 页脚 */
+footer{position:relative;z-index:2;border-top:1px solid var(--line-soft);padding:46px 0 36px;margin-top:30px}
+.foot{display:flex;align-items:flex-start;justify-content:space-between;gap:30px;flex-wrap:wrap}
+.foot-brand{display:flex;gap:12px;align-items:center}
+.foot-brand img{width:36px;height:36px;border-radius:8px;background:#EAF1FB}
+.foot-brand b{font-family:var(--font-disp);font-size:15px;display:block}
+.foot-brand small{font-size:11.5px;color:var(--faint)}
+.foot-links{display:flex;gap:8px 22px;flex-wrap:wrap;font-size:13px;color:var(--dim)}
+.foot-links a:hover{color:var(--blue-hi)}
+.foot-bottom{width:100%;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;font-size:11.5px;color:var(--faint);padding-top:22px;border-top:1px solid var(--line-soft);margin-top:24px}
+
+/* 入场动画：默认可见 */
+.reveal.in{animation:riseIn .7s ease both}
+@keyframes riseIn{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+
+/* ============ 响应式 ============ */
+@media (max-width:1000px){
+  .features{grid-template-columns:repeat(2,1fr)}
+  .comps{grid-template-columns:repeat(2,1fr)}
+  .safety{grid-template-columns:repeat(2,1fr)}
+  .stats{grid-template-columns:repeat(2,1fr)}
+  .look-band{grid-template-columns:1fr;padding:32px}
+  .download{grid-template-columns:1fr;padding:38px 30px}
+  .app-body{grid-template-columns:168px 1fr}
+  .mem-top,.set-look{grid-template-columns:1fr}
+  .junk-cards{grid-template-columns:repeat(2,1fr)}
+}
+@media (max-width:760px){
+  .nav-links{display:none}
+  .nav-burger{display:flex}
+  .nav-links.open{display:flex;position:absolute;top:66px;left:14px;right:14px;flex-direction:column;align-items:stretch;gap:4px;padding:12px;border-radius:16px;background:rgba(7,12,20,.97);border:1px solid var(--line);box-shadow:0 24px 60px rgba(0,0,0,.7)}
+  .nav-links.open .nav-dl{margin:6px 0 0;text-align:center}
+  .hero{padding:100px 0 16px}
+  .section{padding:64px 0}
+  .features,.comps,.safety,.look-grid{grid-template-columns:1fr}
+  .app-titlebar{padding:11px 12px}
+  .at-btn,.at-dots,.as-tip{display:none}
+  .app-body{grid-template-columns:1fr}
+  .app-side{flex-direction:row;overflow-x:auto;border-right:none;border-bottom:1px solid rgba(214,228,246,.08);padding:9px;gap:4px;align-items:center}
+  .as-label{display:none}
+  .as-item{white-space:nowrap;width:auto;padding:7px 11px}
+  .hub-grid{grid-template-columns:1fr}
+  .trow.proc{grid-template-columns:1.4fr .5fr .6fr .6fr;font-size:10.5px}
+  .trow.proc .cell:nth-child(4){display:none}
+  .trow.uninst{grid-template-columns:1.4fr .7fr .65fr .7fr;font-size:10.5px}
+  .trow.uninst .cell:nth-child(4){display:none}
+  .trow.startup{grid-template-columns:1.3fr .75fr .7fr;font-size:10.5px}
+  .trow.startup .cell:nth-child(3){display:none}
+  .theme-row{grid-template-columns:repeat(2,1fr)}
+  .dl-left{flex-direction:column}
+  .download{padding:30px 22px}
+  .look-band{padding:24px 20px}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}
+  html{scroll-behavior:auto}
+}
+</style>
+</head>
+<body>
+
+<!-- ===== 导航 ===== -->
+<nav class="nav" id="nav">
+  <div class="nav-inner">
+    <a class="brand" href="#top">
+      <img src="https://wildcode-img.oss-cn-chengdu.aliyuncs.com/toolbox/icon-toolbox.png" alt="WildCode 工具箱图标">
+      WildCode <small>TOOLBOX</small>
+    </a>
+    <div class="nav-links" id="navLinks">
+      <a href="#features">核心功能</a>
+      <a href="#components">八个组件</a>
+      <a href="#look">外观主题</a>
+      <a href="#safety">安全设计</a>
+      <a href="#download">下载</a>
+      <a href="#faq">常见问题</a>
+      <a class="nav-gh" href="https://github.com/KBrown102/wildcode-toolbox" target="_blank" rel="noopener">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.55 0-.27-.01-1.17-.02-2.12-3.2.7-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.19 1.76 1.19 1.03 1.75 2.69 1.25 3.34.95.1-.74.4-1.25.72-1.53-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11.05 11.05 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.38-5.25 5.67.41.35.77 1.05.77 2.12 0 1.53-.01 2.76-.01 3.14 0 .3.2.66.8.55A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>
+        GitHub
+      </a>
+      <a class="nav-dl" href="#download">下载安装包</a>
+    </div>
+    <button class="nav-burger" id="navBurger" aria-label="打开菜单"><span></span><span></span><span></span></button>
+  </div>
+</nav>
+
+<!-- ===== Hero ===== -->
+<header class="hero" id="top">
+  <div class="wrap">
+    <div class="hero-head">
+      <span class="kicker"><i></i>WildCode Toolbox · Windows 工具箱 v3.8.0.0</span>
+      <h1>电脑里那些零碎活，<br><em>一个箱子装下</em></h1>
+      <p class="hero-sub">内存清理、垃圾清理、进程管理、应用卸载、启动项，再加八个随手能用的小组件。Python 内核 + WebView2 界面，装完就能用。</p>
+      <div class="hero-cta">
+        <a class="btn btn-primary" href="#download">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0l-4.5-4.5M12 15l4.5-4.5M4 20h16"/></svg>
+          下载安装包（29 MB）
+        </a>
+        <a class="btn btn-ghost" href="#app">在网页里点一点</a>
+      </div>
+      <div class="hero-meta">
+        <span><i></i>v3.8.0.0</span>
+        <span><i></i>Windows 7 SP1 – 11</span>
+        <span><i></i>安装版 / 便携版</span>
+        <span><i></i>除显式联网功能外离线可用</span>
+      </div>
+    </div>
+
+    <!-- 可交互应用演示 -->
+    <div class="app-stage reveal" id="app">
+      <div class="app" data-theme="deep">
+        <div class="app-bgs" aria-hidden="true">
+          <img class="ab-deep" src="https://wildcode-img.oss-cn-chengdu.aliyuncs.com/toolbox/bg-deep.jpg" alt="">
+          <img class="ab-graphite" src="https://wildcode-img.oss-cn-chengdu.aliyuncs.com/toolbox/bg-graphite.jpg" alt="">
+          <img class="ab-pine" src="https://wildcode-img.oss-cn-chengdu.aliyuncs.com/toolbox/bg-pine.jpg" alt="">
+          <img class="ab-clay" src="https://wildcode-img.oss-cn-chengdu.aliyuncs.com/toolbox/bg-clay.jpg" alt="">
+          <div class="app-dim" id="appDim"></div>
+        </div>
+
+        <div class="app-win">
+          <div class="app-titlebar">
+            <img src="https://wildcode-img.oss-cn-chengdu.aliyuncs.com/toolbox/icon-toolbox.png" alt="">
+            <b>WildCode 工具箱</b><span class="ver">v3.8.0.0</span>
+            <div class="at-right">
+              <span class="admin-badge"><i></i>管理员权限</span>
+              <button class="at-btn" id="refreshBtn">刷新 (F5)</button>
+              <span class="at-dots" aria-hidden="true">— ▢ ✕</span>
+            </div>
+          </div>
+
+          <div class="app-body">
+            <!-- 侧栏 -->
+            <aside class="app-side">
+              <div class="as-label">功能导航</div>
+              <button class="as-item active" data-view="hub">
+                <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>组件中心
+              </button>
+              <button class="as-item" data-view="mem">
+                <svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3"/></svg>内存清理
+              </button>
+              <button class="as-item" data-view="junk">
+                <svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg>垃圾清理
+              </button>
+              <button class="as-item" data-view="proc">
+                <svg viewBox="0 0 24 24"><path d="M3 12h4l2.5-7 4 14 2.5-7h5"/></svg>进程管理
+              </button>
+              <button class="as-item" data-view="uninst">
+                <svg viewBox="0 0 24 24"><path d="M4 8l8-4 8 4-8 4zM4 8v8l8 4 8-4V8M12 12v8"/></svg>应用卸载
+              </button>
+              <button class="as-item" data-view="startup">
+                <svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg>启动项
+              </button>
+              <div class="as-label">系统</div>
+              <button class="as-item" data-view="settings">
+                <svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2.2"/><circle cx="8" cy="17" r="2.2"/></svg>设置
+              </button>
+              <div class="as-tip">提示：列表内右键可定位文件目录或打开程序</div>
+            </aside>
+
+            <!-- 主内容 -->
+            <main class="app-main">
+              <div class="ap-head">
+                <h3 id="apTitle">组件中心</h3>
+                <p id="apSub">开关即时生效，状态写进 config.json</p>
+              </div>
+
+              <!-- 组件中心 -->
+              <div class="ap-view active" data-view="hub">
+                <div class="hub-grid">
+                  <div class="hub-card">
+                    <div class="hub-top"><span class="hub-ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 12V3M12 12l7 4"/></svg></span><b>后台低空间预警</b><span class="hub-tag">系统</span><button class="switch" role="switch" aria-checked="true" aria-label="后台低空间预警"></button></div>
+                    <p class="hub-desc">常驻检查各盘剩余空间，低于阈值时托盘提醒（6 小时冷却），阈值与间隔可配。</p>
+                    <div class="hub-foot"><span class="state"><i></i>已启用 · 阈值 15.0 GB / 每 30 分钟</span><button class="hub-link" data-toast="打开配置：后台低空间预警（演示）">打开配置</button></div>
+                  </div>
+                  <div class="hub-card">
+                    <div class="hub-top"><span class="hub-ico"><svg viewBox="0 0 24 24"><path d="M5 4h14v13l-4 3H5z"/><path d="M9 9h6M9 13h4"/></svg></span><b>项目便签</b><span class="hub-tag">桌面</span><button class="switch" role="switch" aria-checked="true" aria-label="项目便签"></button></div>
+                    <p class="hub-desc">每个扫描目录一张便签窗，直接子文件夹成卡片；AI 介绍与完成度、JSON 导出、变化提醒、贴角与折叠。</p>
+                    <div class="hub-foot"><span class="state"><i></i>已启用 · 2 个扫描目录</span><button class="hub-link" data-toast="打开配置：项目便签（演示）">打开配置</button></div>
+                  </div>
+                  <div class="hub-card">
+                    <div class="hub-top"><span class="hub-ico"><svg viewBox="0 0 24 24"><path d="M13 3L5 14h6l-1 7 8-11h-6z"/></svg></span><b>GitHub 加速</b><span class="hub-tag">网络</span><button class="switch" role="switch" aria-checked="false" aria-label="GitHub 加速"></button></div>
+                    <p class="hub-desc">公共 DoH 解析 GitHub 域名真实 IP，测速后写入 hosts；直连 IP / 分片转发 / 证书模式三选一，带线路自愈。</p>
+                    <div class="hub-foot"><span class="state off"><i></i>已停用（开关已关闭）</span><button class="hub-link" data-toast="打开配置：GitHub 加速（演示）">打开配置</button></div>
+                  </div>
+                  <div class="hub-card">
+                    <div class="hub-top"><span class="hub-ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 14c1-3.5 3.3-5 7-5M14.5 6.5L16 9.2l-3 .8"/></svg></span><b>Steam 商城加速</b><span class="hub-tag">网络</span><button class="switch" role="switch" aria-checked="false" aria-label="Steam 商城加速"></button></div>
+                    <p class="hub-desc">同原理加速 Steam 商城 / 社区 / CDN，解决商店打不开、社区加载慢。</p>
+                    <div class="hub-foot"><span class="state off"><i></i>已停用（开关已关闭）</span><button class="hub-link" data-toast="打开配置：Steam 商城加速（演示）">打开配置</button></div>
+                  </div>
+                  <div class="hub-card">
+                    <div class="hub-top"><span class="hub-ico"><svg viewBox="0 0 24 24"><path d="M5 4h14v4H5zM7 8v12M11 8v12M15 8v12M19 8v12"/></svg></span><b>文件粉碎</b><span class="hub-tag">系统</span><button class="switch" role="switch" aria-checked="true" aria-label="文件粉碎"></button></div>
+                    <p class="hub-desc">资源管理器右键「用 WildCode 粉碎」：先查占用、能解锁，再用 1–7 轮随机数据覆写后删除，支持拖拽批量。</p>
+                    <div class="hub-foot"><span class="state"><i></i>已启用 · 右键菜单已注册</span><button class="hub-link" data-toast="打开配置：文件粉碎（演示）">打开配置</button></div>
+                  </div>
+                  <div class="hub-card">
+                    <div class="hub-top"><span class="hub-ico"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="13" height="10" rx="2"/><rect x="13" y="12" width="8" height="8" rx="2"/><path d="M6 18h4"/></svg></span><b>文件站</b><span class="hub-tag">局域网</span><button class="switch" role="switch" aria-checked="false" aria-label="文件站"></button></div>
+                    <p class="hub-desc">手机与电脑互传：一个本地服务同开整机浏览和上传，访问码登录，共享文件夹可设只读 / 可上传，可接 Cloudflare Tunnel。</p>
+                    <div class="hub-foot"><span class="state off"><i></i>服务未启动（默认关闭）</span><button class="hub-link" data-toast="打开配置：文件站（演示）">打开配置</button></div>
+                  </div>
+                  <div class="hub-card">
+                    <div class="hub-top"><span class="hub-ico"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg></span><b>文件夹</b><span class="hub-tag">本机</span></div>
+                    <p class="hub-desc">多标签目录浏览 + 原地预览图片、文本、PDF、音视频与压缩包列表；只读，唯一写操作是新建文件夹。</p>
+                    <div class="hub-foot"><span class="state"><i></i>独立窗口 · 不常驻</span><button class="hub-link" data-toast="打开独立窗口：文件夹（演示）">打开</button></div>
+                  </div>
+                  <div class="hub-card">
+                    <div class="hub-top"><span class="hub-ico"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg></span><b>文件搜索</b><span class="hub-tag">本机</span></div>
+                    <p class="hub-desc">类 Everything 的本机文件名搜索：固定磁盘建索引并实时监听，支持多词 AND、通配符、ext:、path: 与按盘筛选。</p>
+                    <div class="hub-foot"><span class="state"><i></i>独立窗口 · 不常驻</span><button class="hub-link" data-toast="打开独立窗口：文件搜索（演示）">打开</button></div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 内存清理 -->
+              <div class="ap-view" data-view="mem">
+                <div class="mem-top">
+                  <div class="panel mem-hero">
+                    <div class="mem-ring">
+                      <svg viewBox="0 0 112 112"><circle class="track" cx="56" cy="56" r="46"/><circle class="fill" id="memRing" cx="56" cy="56" r="46"/></svg>
+                      <div class="pct"><b id="memPct">62%</b><span>内存占用</span></div>
+                    </div>
+                    <div class="mem-info">
+                      <h4 id="memHeadline">已用 19.8 GB / 物理内存 32 GB</h4>
+                      <div class="mem-bar"><i class="u" id="memUsedBar" style="width:62%"></i><i class="c" style="width:12%"></i></div>
+                      <div class="mem-legend">
+                        <span><i style="background:var(--a-accent)"></i>使用中</span>
+                        <span><i style="background:rgba(157,187,240,.36)"></i>已缓存待机</span>
+                        <span><i style="background:rgba(214,228,246,.12)"></i>空闲</span>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="mem-stats">
+                    <div class="mem-stat"><small>物理内存</small><b>32<span>GB</span></b></div>
+                    <div class="mem-stat"><small>已缓存待机</small><b>3.8<span>GB</span></b></div>
+                    <div class="mem-stat"><small>空闲内存</small><b id="memFree">6.2<span>GB</span></b></div>
+                  </div>
+                </div>
+                <div class="mem-actions">
+                  <button class="a-btn primary" id="memClean">一键清理</button>
+                  <button class="a-btn ghost" id="memDeep">清空待机列表（深度）</button>
+                  <span style="align-self:center;font-size:10.5px;color:rgba(236,242,251,.44)">深度清理需要管理员权限</span>
+                </div>
+                <div class="panel mem-list">
+                  <div class="mrow" style="color:rgba(236,242,251,.42);font-size:10px;padding-top:0"><span>Top 内存进程</span><span class="mval">内存</span><span></span></div>
+                  <div class="mrow"><span class="mname"><i>浏</i><span>浏览器</span></span><span class="mval">2.4 GB</span><span class="mbar"><i style="width:76%"></i></span></div>
+                  <div class="mrow"><span class="mname"><i>码</i><span>代码编辑器</span></span><span class="mval">1.6 GB</span><span class="mbar"><i style="width:52%"></i></span></div>
+                  <div class="mrow"><span class="mname"><i>音</i><span>音乐播放器</span></span><span class="mval">0.9 GB</span><span class="mbar"><i style="width:30%"></i></span></div>
+                  <div class="mrow"><span class="mname"><i>游</i><span>游戏客户端</span></span><span class="mval">0.7 GB</span><span class="mbar"><i style="width:24%"></i></span></div>
+                </div>
+              </div>
+
+              <!-- 垃圾清理 -->
+              <div class="ap-view" data-view="junk">
+                <div class="panel" id="junkPanel">
+                  <div class="junk-done" id="junkDone">
+                    <div class="junk-check"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+                    <div><h4>完成 7 项清理，释放 <b>33.9 MB</b></h4><p>共处理 7511 个文件 · 跳过 59 个 · 用时 1.6 秒</p></div>
+                    <div style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap"><button class="a-btn ghost" id="junkRescan">重新扫描</button><button class="a-btn primary" id="junkDoneBtn">完成</button></div>
+                  </div>
+                  <div class="junk-scan" id="junkScan">
+                    <div class="scan-label"><span id="scanLabel">正在扫描系统与软件临时目录…</span><span id="scanPct">0%</span></div>
+                    <div class="scan-track"><i id="scanBar"></i></div>
+                    <div class="scan-file" id="scanFile">C:\Users\…\AppData\Local\Temp</div>
+                  </div>
+                  <div class="junk-cards">
+                    <div class="junk-card"><small><i></i>临时文件</small><b>6072 个文件</b><span>清理 1 项 · 释放 29.3 MB · 跳过 59</span></div>
+                    <div class="junk-card"><small><i></i>日志与转储</small><b>500 个文件</b><span>清理 2 项 · 释放 1.7 MB</span></div>
+                    <div class="junk-card"><small><i></i>浏览器缓存</small><b>680 个文件</b><span>清理 3 项 · 释放 2.2 MB</span></div>
+                    <div class="junk-card"><small><i></i>缩略图缓存</small><b>200 个文件</b><span>清理 1 项 · 释放 659 KB</span></div>
+                  </div>
+                  <p class="junk-note">有 59 个文件正被程序占用，跳过了。关闭相关程序再扫一遍就能清掉。扫描范围只覆盖系统与软件的临时目录，不碰文档、图片、下载等个人资料。</p>
+                </div>
+              </div>
+
+              <!-- 进程管理 -->
+              <div class="ap-view" data-view="proc">
+                <div class="tbl-tools">
+                  <span class="tbl-search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.2-4.2"/></svg>搜索进程名称或 PID</span>
+                  <span class="tbl-count" id="procCount">共 186 个进程 · 按内存排序</span>
+                </div>
+                <div class="tbl">
+                  <div class="trow head proc"><span>进程</span><span>PID</span><span>CPU</span><span>内存</span><span>操作</span></div>
+                  <div class="trow proc"><span class="cell name"><span class="app-ic">浏</span>浏览器</span><span class="cell num">4820</span><span class="cell num cpu">4.2%</span><span class="cell num">2.4 GB</span><button class="row-btn" data-toast="演示：将优雅结束「浏览器」（真实客户端里可选终止 / 强制结束）">结束</button></div>
+                  <div class="trow proc"><span class="cell name"><span class="app-ic">码</span>代码编辑器</span><span class="cell num">9136</span><span class="cell num cpu">1.8%</span><span class="cell num">1.6 GB</span><button class="row-btn" data-toast="演示：已挂起「代码编辑器」">挂起</button></div>
+                  <div class="trow proc"><span class="cell name"><span class="app-ic">音</span>音乐播放器</span><span class="cell num">2274</span><span class="cell num cpu">0.6%</span><span class="cell num">0.9 GB</span><button class="row-btn" data-toast="演示：已结束「音乐播放器」">结束</button></div>
+                  <div class="trow proc"><span class="cell name"><span class="app-ic">游</span>游戏客户端</span><span class="cell num">7702</span><span class="cell num cpu">8.9%</span><span class="cell num">0.7 GB</span><button class="row-btn" data-toast="演示：将强制结束「游戏客户端」">结束</button></div>
+                  <div class="trow proc"><span class="cell name"><span class="app-ic">系</span>svchost.exe（系统）</span><span class="cell num">1048</span><span class="cell num cpu">0.3%</span><span class="cell num">0.2 GB</span><span class="pill protect">受保护</span></div>
+                  <div class="trow proc"><span class="cell name"><span class="app-ic">箱</span>WildCodeToolbox.exe</span><span class="cell num">6612</span><span class="cell num cpu">1.1%</span><span class="cell num">0.1 GB</span><span class="pill">当前程序</span></div>
+                </div>
+                <p class="empty-tip">system、smss.exe、csrss.exe、winlogon.exe、services.exe、lsass.exe、svchost.exe、dwm.exe 等系统关键进程始终禁止结束。</p>
+              </div>
+
+              <!-- 应用卸载 -->
+              <div class="ap-view" data-view="uninst">
+                <div class="tbl-tools">
+                  <span class="tbl-search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.2-4.2"/></svg>搜索已安装程序</span>
+                  <span class="tbl-count">共 46 个程序 · 来自 HKLM / HKLM32 / HKCU</span>
+                </div>
+                <div class="tbl">
+                  <div class="trow head uninst"><span>名称</span><span>版本</span><span>大小</span><span>安装日期</span><span>操作</span></div>
+                  <div class="trow uninst"><span class="cell name"><span class="app-ic">C</span>Google Chrome</span><span class="cell">130.0</span><span class="cell">612 MB</span><span class="cell">2026-08-12</span><button class="row-btn" data-toast="演示：将调起 Chrome 官方卸载程序">卸载</button></div>
+                  <div class="trow uninst"><span class="cell name"><span class="app-ic">V</span>Visual Studio Code</span><span class="cell">1.96</span><span class="cell">388 MB</span><span class="cell">2026-09-03</span><button class="row-btn" data-toast="演示：将调起 VS Code 官方卸载程序">卸载</button></div>
+                  <div class="trow uninst"><span class="cell name"><span class="app-ic">S</span>Steam</span><span class="cell">2.10</span><span class="cell">1.2 GB</span><span class="cell">2026-06-21</span><button class="row-btn" data-toast="演示：将调起 Steam 官方卸载程序">卸载</button></div>
+                  <div class="trow uninst"><span class="cell name"><span class="app-ic">剪</span>剪映专业版</span><span class="cell">5.9</span><span class="cell">1.8 GB</span><span class="cell">2026-10-18</span><button class="row-btn" data-toast="演示：将调起剪映官方卸载程序">卸载</button></div>
+                  <div class="trow uninst"><span class="cell name"><span class="app-ic">Py</span>Python 3.12</span><span class="cell">3.12.4</span><span class="cell">142 MB</span><span class="cell">2026-11-02</span><button class="row-btn" data-toast="演示：MsiExec 静默卸载命令已就绪">卸载</button></div>
+                </div>
+                <p class="empty-tip">卸载默认调起程序自带的官方卸载器，MsiExec 的 /I 会自动改写成 /X；可选静默卸载，或直接打开安装目录。</p>
+              </div>
+
+              <!-- 启动项 -->
+              <div class="ap-view" data-view="startup">
+                <div class="tbl-tools">
+                  <span class="tbl-count" style="margin-left:0">注册表 Run / RunOnce（HKCU / HKLM / 32 位视图）与启动文件夹 · 禁用可逆</span>
+                </div>
+                <div class="tbl">
+                  <div class="trow head startup"><span>启动项</span><span>来源</span><span>状态</span><span>开关</span></div>
+                  <div class="trow startup"><span class="cell startup-name"><button class="switch" role="switch" aria-checked="true" aria-label="微信"></button>微信</span><span class="cell">HKCU Run</span><span class="cell"><span class="pill on">已启用</span></span><span class="cell" style="text-align:right;color:rgba(236,242,251,.4)">注册表</span></div>
+                  <div class="trow startup"><span class="cell startup-name"><button class="switch" role="switch" aria-checked="true" aria-label="网易云音乐"></button>网易云音乐</span><span class="cell">启动文件夹</span><span class="cell"><span class="pill on">已启用</span></span><span class="cell" style="text-align:right;color:rgba(236,242,251,.4)">快捷方式</span></div>
+                  <div class="trow startup"><span class="cell startup-name"><button class="switch" role="switch" aria-checked="false" aria-label="Steam"></button>Steam</span><span class="cell">HKCU Run</span><span class="cell"><span class="pill off">已禁用 · 可还原</span></span><span class="cell" style="text-align:right;color:rgba(236,242,251,.4)">已备份</span></div>
+                  <div class="trow startup"><span class="cell startup-name"><button class="switch" role="switch" aria-checked="true" aria-label="WildCode 工具箱"></button>WildCode 工具箱</span><span class="cell">HKCU Run</span><span class="cell"><span class="pill on">已启用</span></span><span class="cell" style="text-align:right;color:rgba(236,242,251,.4)">注册表</span></div>
+                  <div class="trow startup"><span class="cell startup-name"><button class="switch" role="switch" aria-checked="true" aria-label="OneDrive"></button>OneDrive</span><span class="cell">HKLM Run</span><span class="cell"><span class="pill on">已启用</span></span><span class="cell" style="text-align:right;color:rgba(236,242,251,.4)">需管理员</span></div>
+                </div>
+                <p class="empty-tip">禁用时把注册表项原文备份到独立备份键、启动文件夹项移进隔离目录，随时可以一键还原；也支持永久删除和手动新增启动项。</p>
+              </div>
+
+              <!-- 设置 -->
+              <div class="ap-view" data-view="settings">
+                <div class="set-look">
+                  <div class="panel">
+                    <h4 style="font-size:12.5px;font-weight:600;margin-bottom:10px">主题包 <span style="font-weight:400;font-size:10.5px;color:rgba(236,242,251,.46);margin-left:6px">配色、背景、压暗成套切换</span></h4>
+                    <div class="theme-row" id="themeRow">
+                      <button class="tcard on" data-theme="deep"><img src="https://wildcode-img.oss-cn-chengdu.aliyuncs.com/toolbox/bg-deep.jpg" alt="深海主题"><span>深海</span></button>
+                      <button class="tcard" data-theme="graphite"><img src="https://wildcode-img.oss-cn-chengdu.aliyuncs.com/toolbox/bg-graphite.jpg" alt="石墨主题"><span>石墨</span></button>
+                      <button class="tcard" data-theme="pine"><img src="https://wildcode-img.oss-cn-chengdu.aliyuncs.com/toolbox/bg-pine.jpg" alt="松林主题"><span>松林</span></button>
+                      <button class="tcard" data-theme="clay"><img src="https://wildcode-img.oss-cn-chengdu.aliyuncs.com/toolbox/bg-clay.jpg" alt="陶土主题"><span>陶土</span></button>
+                    </div>
+                    <div class="set-line">
+                      <small>背景类型</small>
+                      <div class="seg" id="bgTypeSeg">
+                        <button class="on" data-val="图片">图片</button><button data-val="视频">视频</button><button data-val="HTML 页面">HTML 页面</button>
+                      </div>
+                    </div>
+                    <div class="set-line">
+                      <small>展示方式</small>
+                      <div class="seg" id="bgFitSeg">
+                        <button class="on" data-val="铺满">铺满</button><button data-val="完整">完整</button><button data-val="平铺">平铺</button><button data-val="居中">居中</button>
+                      </div>
+                    </div>
+                    <div class="range-row"><span>背景压暗</span><input type="range" id="dimRange" min="20" max="72" value="46" aria-label="背景压暗比例"><span id="dimVal">46%</span></div>
+                  </div>
+                  <div class="panel set-tg">
+                    <div class="tg"><div><b>开机自动启动</b><small>登录 Windows 后自动拉起主程序</small></div><button class="switch" role="switch" aria-checked="true" aria-label="开机自动启动"></button></div>
+                    <div class="tg"><div><b>关闭窗口时收进托盘</b><small>默认收托盘；也可设为直接退出或每次询问</small></div><button class="switch" role="switch" aria-checked="true" aria-label="关闭窗口时收进托盘"></button></div>
+                    <div class="tg"><div><b>自动检查更新</b><small>按间隔静默查 GitHub Releases，发现新版本点亮按钮</small></div><button class="switch" role="switch" aria-checked="true" aria-label="自动检查更新"></button></div>
+                    <div class="tg"><div><b>托盘显示 CPU / 内存占用</b><small>托盘图标直接显示数值与内存条</small></div><button class="switch" role="switch" aria-checked="true" aria-label="托盘显示 CPU 内存占用"></button></div>
+                    <div class="tg"><div><b>便签 AI 汇总</b><small>默认关闭，只在你显式填写 API Key 后才联网</small></div><button class="switch" role="switch" aria-checked="false" aria-label="便签 AI 汇总"></button></div>
+                  </div>
+                </div>
+              </div>
+            </main>
+          </div>
+
+          <div class="app-status">
+            <span id="apStatus">当前功能：组件中心</span>
+            <span>F5 刷新 · Alt+1~6 切页</span>
+          </div>
+        </div>
+        <div class="app-toast" id="appToast">已启用</div>
+      </div>
+      <p class="app-hint">点点左侧导航、开关和按钮试试 · 里面是可交互的界面演示，数据为示意，真实行为以客户端为准</p>
+    </div>
+  </div>
+</header>
+
+<!-- ===== 数据条 ===== -->
+<section class="wrap" style="padding-top:20px">
+  <div class="stats reveal">
+    <div class="stat"><b>6<span>页</span></b><p>组件中心、内存、垃圾、进程、卸载、启动项，外加设置页</p></div>
+    <div class="stat"><b>8<span>个</span></b><p>插件化组件，每个都是独立目录，可单开窗口</p></div>
+    <div class="stat"><b>4<span>套</span></b><p>深海、石墨、松林、陶土主题包，各带配套背景插画</p></div>
+    <div class="stat"><b>3<span>种</span></b><p>背景支持图片（含 GIF）、视频与 HTML 页面</p></div>
+  </div>
+</section>
+
+<!-- ===== 核心功能 ===== -->
+<section class="section" id="features">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <span class="sec-tag">Core features</span>
+      <h2>电脑管家常用的那几件事，都在这</h2>
+      <p>不做全家桶，也不弹广告。每个功能页只干一件事，危险操作都有保护名单、二次确认和明细日志。</p>
+    </div>
+    <div class="features">
+      <article class="fcard reveal">
+        <div class="ficon"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3"/></svg></div>
+        <h3>内存清理 <small>Memory</small></h3>
+        <p>把口径摊开给你看：物理内存、已用、已缓存待机、空闲内存各是多少，再决定清不清。</p>
+        <ul><li>一键清空进程工作集，分别报「工作集摘除」和「可用内存变化」</li><li>清空待机列表（深度），对应电脑管家的「内存临时垃圾」</li><li>释放系统文件缓存；Top 内存进程一目了然</li></ul>
+      </article>
+      <article class="fcard reveal">
+        <div class="ficon"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg></div>
+        <h3>垃圾清理 <small>Cleanup</small></h3>
+        <p>扫描 11 类系统与软件临时目录，勾选后批量清理；只删文件，保留目录结构。</p>
+        <ul><li>用户临时文件、系统 Temp、Windows 更新缓存、日志与转储</li><li>缩略图缓存、INetCache、Edge / Chrome 缓存等</li><li>扫描放后台跑，带进度、分组与状态色；被占用的文件自动跳过</li></ul>
+      </article>
+      <article class="fcard reveal">
+        <div class="ficon"><svg viewBox="0 0 24 24"><path d="M3 12h4l2.5-7 4 14 2.5-7h5"/></svg></div>
+        <h3>进程管理 <small>Process</small></h3>
+        <p>枚举全部进程的 PID、名称、CPU、内存、状态、用户与路径，支持过滤、挂起、恢复和结束。</p>
+        <ul><li>行对象池 + 增量刷新：切页实测 1.7 秒降到 0.2 秒</li><li>显示真实程序图标，图标按 exe 复用</li><li>系统关键进程保护名单，PID 0 / 4 一律禁止结束</li></ul>
+      </article>
+      <article class="fcard reveal">
+        <div class="ficon"><svg viewBox="0 0 24 24"><path d="M4 8l8-4 8 4-8 4zM4 8v8l8 4 8-4V8M12 12v8"/></svg></div>
+        <h3>应用卸载 <small>Uninstall</small></h3>
+        <p>读取 HKLM、HKLM32、HKCU 三条 Uninstall 注册表分支，列清名称、版本、发行商、大小和安装日期。</p>
+        <ul><li>一键调起官方卸载程序，MsiExec 的 /I 自动改写为 /X</li><li>可选静默卸载，或直接打开安装目录</li><li>和进程页共用行对象池，刷新后选中不丢</li></ul>
+      </article>
+      <article class="fcard reveal">
+        <div class="ficon"><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg></div>
+        <h3>启动项 <small>Startup</small></h3>
+        <p>枚举注册表 Run / RunOnce 与用户、公共启动文件夹，能停也能加。</p>
+        <ul><li>禁用是可逆的：注册表原文移进备份键，文件夹项移进隔离目录</li><li>随时一键还原，也可永久删除或新增启动项</li><li>HKLM 与公共启动文件夹需要管理员权限，失败会给明确提示</li></ul>
+      </article>
+      <article class="fcard reveal">
+        <div class="ficon"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/><circle cx="7" cy="10" r="1"/></svg></div>
+        <h3>托盘与单实例 <small>Tray</small></h3>
+        <p>常驻右下角，关窗默认收进托盘，重复启动只唤起已有窗口。</p>
+        <ul><li>右键托盘：显示 CPU / 内存占用、一键内存清理、开机自启开关</li><li>小组件分组：常驻组件的开关与独立窗口一键打开</li><li>支持 --app &lt;id&gt; 只开某一个组件，独立单实例锁</li></ul>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 八个组件 ===== -->
+<section class="section" id="components" style="padding-top:30px">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <span class="sec-tag">Eight components</span>
+      <h2>八个组件，像装 App 一样往里加</h2>
+      <p>每个组件是一套 <code style="font-family:ui-monospace,Consolas,monospace;font-size:13px;color:var(--blue-hi)">plugins/&lt;id&gt;/</code> 目录（manifest + 后台 + 界面）。不想要哪个就关掉，想只带一部分发给别人，在 exe 旁边放一个只含所需组件的 plugins 目录就行。</p>
+    </div>
+    <div class="comps">
+      <article class="comp reveal">
+        <div class="comp-top"><span class="comp-ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 12V3M12 12l7 4"/></svg></span><b>后台低空间预警</b><span class="comp-tag">系统</span></div>
+        <p>常驻检查各盘剩余空间，低于阈值时托盘提醒（6 小时冷却），阈值和检查间隔都能配。</p>
+        <div class="cfoot"><span>可独立窗口</span><span>默认关闭</span></div>
+      </article>
+      <article class="comp reveal">
+        <div class="comp-top"><span class="comp-ico"><svg viewBox="0 0 24 24"><path d="M5 4h14v13l-4 3H5z"/><path d="M9 9h6M9 13h4"/></svg></span><b>项目便签</b><span class="comp-tag">桌面</span></div>
+        <p>每个扫描目录一张便签窗，直接子文件夹成卡片；支持 AI 介绍与完成度、JSON 导出、变化提醒、贴角 / 磁吸 / 折叠 / 置顶。</p>
+        <div class="cfoot"><span>可独立窗口</span><span>AI 汇总默认关闭</span></div>
+      </article>
+      <article class="comp reveal">
+        <div class="comp-top"><span class="comp-ico"><svg viewBox="0 0 24 24"><path d="M13 3L5 14h6l-1 7 8-11h-6z"/></svg></span><b>GitHub 加速</b><span class="comp-tag">网络</span></div>
+        <p>公共 DoH 解析 GitHub 域名真实 IP，测速后写 hosts；直连 IP / 分片转发 / 证书模式三选一，带线路自愈与 FastGithub 接管。</p>
+        <div class="cfoot"><span>可独立窗口</span><span>需要管理员</span></div>
+      </article>
+      <article class="comp reveal">
+        <div class="comp-top"><span class="comp-ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 14c1-3.5 3.3-5 7-5M14.5 6.5L16 9.2l-3 .8"/></svg></span><b>Steam 商城加速</b><span class="comp-tag">网络</span></div>
+        <p>同原理加速 Steam 商城 / 社区 / CDN，解决商店打不开、社区加载慢、创意工坊刷不出来。</p>
+        <div class="cfoot"><span>可独立窗口</span><span>需要管理员</span></div>
+      </article>
+      <article class="comp reveal">
+        <div class="comp-top"><span class="comp-ico"><svg viewBox="0 0 24 24"><path d="M5 4h14v4H5zM7 8v12M11 8v12M15 8v12M19 8v12"/></svg></span><b>文件粉碎</b><span class="comp-tag">系统</span></div>
+        <p>资源管理器右键「用 WildCode 粉碎」：先用重启管理器查占用，能解锁，再用 1–7 轮随机数据覆写、截断、随机改名后删除；粉碎窗支持拖拽批量。</p>
+        <div class="cfoot"><span>右键菜单</span><span>二次确认</span><span>默认开启</span></div>
+      </article>
+      <article class="comp reveal">
+        <div class="comp-top"><span class="comp-ico"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="13" height="10" rx="2"/><rect x="13" y="12" width="8" height="8" rx="2"/><path d="M6 18h4"/></svg></span><b>文件站</b><span class="comp-tag">局域网</span></div>
+        <p>手机与电脑互传：一个本地服务（默认 8898 端口）同时提供整机文件浏览和手机分片上传，共享文件夹可设只读 / 可上传，访问码登录；外网入口走 Cloudflare Tunnel。</p>
+        <div class="cfoot"><span>组件中心启停</span><span>默认关闭</span><span>整机只读</span></div>
+      </article>
+      <article class="comp reveal">
+        <div class="comp-top"><span class="comp-ico"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg></span><b>文件夹</b><span class="comp-tag">本机</span></div>
+        <p>左栏盘符 / 常用位置 / 书签，中间多标签 + 筛选排序，右栏原地预览图片、文本、PDF、音视频、压缩包列表与 exe 图标。只读，唯一写操作是新建文件夹。</p>
+        <div class="cfoot"><span>WebView2 独立窗</span><span>不开端口</span></div>
+      </article>
+      <article class="comp reveal">
+        <div class="comp-top"><span class="comp-ico"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg></span><b>文件搜索</b><span class="comp-tag">本机</span></div>
+        <p>类 Everything 的本机文件名 / 路径搜索：固定磁盘建索引缓存并实时监听增删改名；支持多词 AND、通配符 * ?、ext:、path:、按盘筛选、文件 / 文件夹分段。</p>
+        <div class="cfoot"><span>WebView2 独立窗</span><span>可重建索引</span></div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 外观主题 ===== -->
+<section class="section" id="look" style="padding-top:30px">
+  <div class="wrap">
+    <div class="look-band reveal">
+      <div>
+        <span class="sec-tag">Look &amp; feel</span>
+        <h2>界面是玻璃做的，<br>背景可以是你自己的</h2>
+        <p>四套主题包，每套是一组配色加一张配套背景插画，选一个整套换掉。嫌不够，还可以拿自己的图片、GIF、视频甚至 HTML 页面当窗口背景，卡片自动半透明，文字用压暗层托住。</p>
+        <div class="chips">
+          <span class="chip tone">深海 · 石墨 · 松林 · 陶土</span>
+          <span class="chip">图片 / GIF / 视频 / HTML</span>
+          <span class="chip">铺满 / 完整 / 平铺 / 居中</span>
+          <span class="chip">自定义主色</span>
+        </div>
+      </div>
+      <div class="look-grid">
+        <div class="look-card"><img src="https://wildcode-img.oss-cn-chengdu.aliyuncs.com/toolbox/bg-deep.jpg" alt="深海主题包" loading="lazy"><span>深海 <small>#6F93CD</small></span></div>
+        <div class="look-card"><img src="https://wildcode-img.oss-cn-chengdu.aliyuncs.com/toolbox/bg-graphite.jpg" alt="石墨主题包" loading="lazy"><span>石墨 <small>#8A95A6</small></span></div>
+        <div class="look-card"><img src="https://wildcode-img.oss-cn-chengdu.aliyuncs.com/toolbox/bg-pine.jpg" alt="松林主题包" loading="lazy"><span>松林 <small>#68A089</small></span></div>
+        <div class="look-card"><img src="https://wildcode-img.oss-cn-chengdu.aliyuncs.com/toolbox/bg-clay.jpg" alt="陶土主题包" loading="lazy"><span>陶土 <small>#BD875E</small></span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 安全 ===== -->
+<section class="section" id="safety" style="padding-top:30px">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <span class="sec-tag">Safety by design</span>
+      <h2>该拦的拦，该留退路的留退路</h2>
+      <p>清理、结束进程、粉碎文件都是不可逆或影响面大的操作，所以每一条都写了硬规则。</p>
+    </div>
+    <div class="safety">
+      <div class="scard reveal"><div class="no">01</div><h4>系统关键进程保护</h4><p>system、smss.exe、csrss.exe、winlogon.exe、services.exe、lsass.exe、svchost.exe、dwm.exe 以及 PID 0 / 4 一律禁止结束，界面直接拒绝并提示。</p></div>
+      <div class="scard reveal"><div class="no">02</div><h4>垃圾清理不碰个人文件</h4><p>只覆盖系统与软件的临时目录，只删文件、不删目录结构；被占用的文件自动跳过并计入「跳过」明细，不会强删。</p></div>
+      <div class="scard reveal"><div class="no">03</div><h4>启动项禁用可逆</h4><p>注册表项原文备份到独立备份键，启动文件夹项移进隔离目录，随时一键还原，不会因为手滑丢配置。</p></div>
+      <div class="scard reveal"><div class="no">04</div><h4>文件粉碎二次确认</h4><p>粉碎不可逆，界面用红色文字警示并需二次确认；1–7 轮随机数据覆写 + 截断 + 随机改名后才删除，执行后输出成功 / 失败 / 释放空间明细。</p></div>
+      <div class="scard reveal"><div class="no">05</div><h4>文件站默认关闭、访问有码</h4><p>手动启动才监听端口，访问码局域网与外网共用；整机只读，写入只能落到默认上传位置和可上传的共享文件夹，已有文件不能改、不能删。外网不带任何凭据。</p></div>
+      <div class="scard reveal"><div class="no">06</div><h4>更新包校验 sha256</h4><p>自动更新只挑 GitHub Releases 里名字含 setup / installer 的资产，下载完成并校准 sha256 后才静默安装；便携版与开发模式直接跳过更新。</p></div>
+    </div>
+    <p class="safety-note">普通用户权限就能打开和使用大部分功能；内存深度清理、清系统 Temp、结束系统进程、卸载全机器程序需要管理员权限，界面右上角有「以管理员身份重启」。</p>
+  </div>
+</section>
+
+<!-- ===== 下载 ===== -->
+<section class="section" id="download" style="padding-top:20px">
+  <div class="wrap">
+    <div class="download reveal">
+      <div class="dl-left">
+        <img class="dl-icon" src="https://wildcode-img.oss-cn-chengdu.aliyuncs.com/toolbox/icon-toolbox.png" alt="WildCode 工具箱图标">
+        <div>
+          <h2>下载 WildCode 工具箱</h2>
+          <p>当前版本 v3.8.0.0，Windows 7 SP1 / 8 / 8.1 / 10 / 11 都能用。安装包已自带运行环境，不用装 Python。</p>
+          <div class="dl-meta">
+            <span class="chip tone">v3.8.0.0</span>
+            <span class="chip">安装包 29.1 MB</span>
+            <span class="chip">便携版 39.4 MB</span>
+            <span class="chip">内置自签证书</span>
+          </div>
+        </div>
+      </div>
+      <div class="dl-right">
+        <a class="dl-btn primary" href="https://github.com/KBrown102/wildcode-toolbox/releases/download/v3.8.0.0/WildCodeToolbox-Setup-3.8.0.0.exe" target="_blank" rel="noopener">
+          <svg viewBox="0 0 24 24"><path d="M12 3v12m0 0l-4.5-4.5M12 15l4.5-4.5M4 20h16"/></svg>
+          <span><b>下载安装包（推荐）</b><small>Inno Setup 安装向导 · 开始菜单与桌面图标可选</small></span>
+        </a>
+        <a class="dl-btn secondary" href="https://github.com/KBrown102/wildcode-toolbox/releases/download/v3.8.0.0/WildCodeToolbox.exe" target="_blank" rel="noopener">
+          <svg viewBox="0 0 24 24"><path d="M5 5h14v14H5zM9 9h6v6H9z"/></svg>
+          <span><b>下载便携单文件</b><small>一个 exe 放哪都能跑，配置留在 %APPDATA%\WildCodeToolbox</small></span>
+        </a>
+        <p class="dl-note">系统需要 WebView2 Runtime：Win10 1803 之后随 Edge 自带，Win7 / 8 或早期 Win10 需手动装一次微软 Evergreen 版。安装包带 WildCode 自签证书，SmartScreen 可能仍会提示，点「更多信息 → 仍要运行」即可。也可以去 <a href="https://github.com/KBrown102/wildcode-toolbox/releases" target="_blank" rel="noopener">GitHub Releases</a> 看全部版本。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== FAQ ===== -->
+<section class="section" id="faq" style="padding-top:30px">
+  <div class="wrap">
+    <div class="sec-head center reveal">
+      <span class="sec-tag">FAQ</span>
+      <h2>常见问题</h2>
+    </div>
+    <div class="faq reveal">
+      <details open>
+        <summary>装完还需要装 Python 吗？<span class="plus"></span></summary>
+        <div class="ans">不需要。安装包和便携版都是打包好的独立 exe，自带运行环境。只有从源码跑（<code>run.bat</code> 或 <code>python main.py</code>）才需要 Python 3.8 及以上，脚本会自动检查并安装依赖。</div>
+      </details>
+      <details>
+        <summary>需要管理员权限吗？<span class="plus"></span></summary>
+        <div class="ans">普通用户就能打开和用大部分功能。内存深度清理、释放系统文件缓存、清理系统 Temp 和 Windows 更新缓存、结束系统进程、卸载全机器程序需要管理员权限。可以先普通权限启动，再点界面右上角的「以管理员身份重启」自动提权。</div>
+      </details>
+      <details>
+        <summary>会收集或上传我的数据吗？<span class="plus"></span></summary>
+        <div class="ans">不会。除了「检查更新」和组件里需要你显式开启的联网功能（GitHub / Steam 加速、文件站及其外网隧道、便签 AI 汇总），其余功能都是本机离线实现，配置写在 <code>%APPDATA%\WildCodeToolbox\config.json</code>，不需要注册账号。</div>
+      </details>
+      <details>
+        <summary>文件站会把我的电脑暴露到公网吗？<span class="plus"></span></summary>
+        <div class="ans">默认不会。文件站默认关闭，在组件中心手动启动后才监听局域网端口；访问码局域网和外网共用，开启「整机浏览」时必填（留空会自动生成 6 位数字码）。整机只读，写入只允许落到默认上传位置和设为「可上传」的共享文件夹。外网入口需要你自己配 Cloudflare Tunnel，软件本身和安装包里不带 <code>cloudflared.exe</code> 与隧道凭据。</div>
+      </details>
+      <details>
+        <summary>为什么 SmartScreen 提示未知发行商？<span class="plus"></span></summary>
+        <div class="ans">安装包用的是 WildCode 自签证书，不在 Windows 公共根证书信任列表里，所以系统第一次运行仍会提示。点「更多信息 → 仍要运行」就能继续；不放心的可以核对 GitHub Release 上的文件，或者直接拉源码构建。</div>
+      </details>
+      <details>
+        <summary>支持 Windows 7 吗？<span class="plus"></span></summary>
+        <div class="ans">支持 Windows 7 SP1 / 8 / 8.1 / 10 / 11。Win7 和 Win8 需要先手动安装微软 WebView2 Runtime（Evergreen 版），微软已停止对 Win7 的系统级支持，联网功能可能受证书影响；主界面的本机功能不受影响。</div>
+      </details>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 页脚 ===== -->
+<footer>
+  <div class="wrap">
+    <div class="foot">
+      <div class="foot-brand">
+        <img src="https://wildcode-img.oss-cn-chengdu.aliyuncs.com/toolbox/icon-toolbox.png" alt="WildCode 工具箱">
+        <div><b>WildCode 工具箱</b><small>WildCode 野码 · 把 Windows 上那些零碎活装进一个箱子</small></div>
+      </div>
+      <div class="foot-links">
+        <a href="https://github.com/KBrown102/wildcode-toolbox" target="_blank" rel="noopener">GitHub 仓库</a>
+        <a href="https://github.com/KBrown102/wildcode-toolbox/releases" target="_blank" rel="noopener">更新日志</a>
+        <a href="https://github.com/KBrown102/wildcode-toolbox/issues" target="_blank" rel="noopener">问题反馈</a>
+        <a href="https://github.com/KBrown102/wildcode-wallpaper" target="_blank" rel="noopener">同系列：WildCode Wallpaper</a>
+      </div>
+      <div class="foot-bottom">
+        <span>© 2026 WildCode 野码 · WildCode 工具箱 v3.8.0.0</span>
+        <span>本页为产品介绍，界面演示仅供参考，实际以客户端为准</span>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<script>
+(function(){
+  'use strict';
+  var $ = function(s, el){ return (el || document).querySelector(s); };
+  var $$ = function(s, el){ return Array.prototype.slice.call((el || document).querySelectorAll(s)); };
+
+  /* ---------- 导航 ---------- */
+  var nav = $('#nav');
+  var onScroll = function(){ nav.classList.toggle('scrolled', window.scrollY > 24); };
+  window.addEventListener('scroll', onScroll, {passive:true});
+  onScroll();
+  var burger = $('#navBurger'), navLinks = $('#navLinks');
+  burger.addEventListener('click', function(){ navLinks.classList.toggle('open'); });
+  navLinks.addEventListener('click', function(e){ if (e.target.tagName === 'A') navLinks.classList.remove('open'); });
+
+  /* ---------- 应用演示：Toast ---------- */
+  var app = $('.app');
+  var toastEl = $('#appToast'), toastTimer = null;
+  function toast(msg){
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ toastEl.classList.remove('show'); }, 2200);
+  }
+
+  /* ---------- 视图切换 ---------- */
+  var meta = {
+    hub: ['组件中心', '开关即时生效，状态写进 config.json', '当前功能：组件中心'],
+    mem: ['内存清理', '查看物理内存、已缓存待机与空闲内存，一键摘除工作集', '当前功能：内存清理'],
+    junk: ['垃圾清理', '只碰系统与软件产生的临时文件、缓存和日志', '当前功能：垃圾清理'],
+    proc: ['进程管理', 'PID、CPU、内存、状态，支持挂起、恢复与结束', '当前功能：进程管理'],
+    uninst: ['应用卸载', '读取 HKLM、HKLM32、HKCU 三条注册表分支', '当前功能：应用卸载'],
+    startup: ['启动项', '注册表 Run 与启动文件夹，禁用可逆', '当前功能：启动项'],
+    settings: ['设置', '外观、背景、更新与常规', '当前功能：设置']
+  };
+  var apTitle = $('#apTitle'), apSub = $('#apSub'), apStatus = $('#apStatus');
+  function showView(v){
+    $$('.app-side .as-item').forEach(function(b){ b.classList.toggle('active', b.dataset.view === v); });
+    $$('.ap-view').forEach(function(p){ p.classList.toggle('active', p.dataset.view === v); });
+    apTitle.textContent = meta[v][0];
+    apSub.textContent = meta[v][1];
+    apStatus.textContent = meta[v][2];
+  }
+  $$('.app-side .as-item').forEach(function(b){
+    b.addEventListener('click', function(){ showView(b.dataset.view); });
+  });
+
+  /* ---------- 通用开关 ---------- */
+  function bindSwitch(sw, onChange){
+    sw.addEventListener('click', function(){
+      var on = sw.getAttribute('aria-checked') === 'true';
+      sw.setAttribute('aria-checked', on ? 'false' : 'true');
+      if (onChange) onChange(!on, sw);
+    });
+  }
+  /* 组件中心开关：更新状态文字 */
+  $$('.hub-card .switch').forEach(function(sw){
+    bindSwitch(sw, function(on){
+      var card = sw.closest('.hub-card');
+      var state = $('.hub-state', card);
+      var label = $('.hub-label', card);
+      var name = $('b', card).textContent;
+      state.classList.toggle('off', !on);
+      if (label) {
+        label.textContent = on ? ('已启用' + (label.dataset.on || '')) : '已停用（开关已关闭）';
+      }
+      toast((on ? '已启用：' : '已停用：') + name + '（演示）');
+    });
+  });
+  /* 给组件中心的状态文字加可更新结构 */
+  $$('.hub-card .hub-foot .state').forEach(function(st){
+    var txt = st.textContent.trim();
+    var main = txt.split('·')[0].trim();
+    var extra = txt.indexOf('·') >= 0 ? ' · ' + txt.split('·').slice(1).join('·').trim() : '';
+    st.innerHTML = '<i></i><span class="hub-label" data-on="' + extra.replace(/"/g, '&quot;') + '">' + txt + '</span>';
+    st.classList.add('hub-state');
+  });
+
+  /* 组件中心里的按钮 toast */
+  $$('[data-toast]').forEach(function(b){
+    b.addEventListener('click', function(){ toast(b.dataset.toast); });
+  });
+
+  /* ---------- 内存清理 ---------- */
+  var memPct = $('#memPct'), memRing = $('#memRing'), memFree = $('#memFree'), memHeadline = $('#memHeadline'), memUsedBar = $('#memUsedBar');
+  var memClean = $('#memClean'), memDeep = $('#memDeep');
+  var CIRC = 289;
+  function setMem(pct, free, headline){
+    memPct.textContent = pct + '%';
+    memRing.style.strokeDashoffset = String(Math.round(CIRC * (1 - pct / 100)));
+    memFree.innerHTML = free + '<span>GB</span>';
+    memUsedBar.style.width = pct + '%';
+    memHeadline.textContent = headline;
+  }
+  memClean.addEventListener('click', function(){
+    memClean.disabled = true;
+    memClean.textContent = '清理中…';
+    setTimeout(function(){
+      setMem(49, '10.9', '已用 15.7 GB / 物理内存 32 GB');
+      memClean.disabled = false;
+      memClean.textContent = '一键清理';
+      toast('已摘除进程工作集 · 可用内存变化 +4.7 GB（演示）');
+    }, 700);
+  });
+  memDeep.addEventListener('click', function(){
+    memDeep.disabled = true;
+    setTimeout(function(){
+      memDeep.disabled = false;
+      toast('已清空待机列表：已缓存待机 3.8 GB → 0.4 GB（演示）');
+    }, 600);
+  });
+
+  /* ---------- 垃圾清理：重新扫描 ---------- */
+  var junkRescan = $('#junkRescan'), junkDone = $('#junkDone'), junkScan = $('#junkScan');
+  var scanBar = $('#scanBar'), scanPct = $('#scanPct'), scanFile = $('#scanFile'), scanLabel = $('#scanLabel');
+  var junkDoneBtn = $('#junkDoneBtn'), junkBusy = false;
+  var scanPaths = ['C:\\Users\\…\\AppData\\Local\\Temp', 'C:\\Windows\\Temp', 'C:\\Windows\\SoftwareDistribution\\Download', 'C:\\Users\\…\\AppData\\Local\\Microsoft\\Windows\\INetCache', 'C:\\Users\\…\\AppData\\Local\\Microsoft\\Windows\\Explorer'];
+  junkRescan.addEventListener('click', function(){
+    if (junkBusy) return;
+    junkBusy = true;
+    junkDone.classList.add('hide');
+    junkScan.classList.add('show');
+    var p = 0;
+    var timer = setInterval(function(){
+      p += 6 + Math.random() * 10;
+      if (p >= 100) {
+        p = 100;
+        clearInterval(timer);
+        scanBar.style.width = '100%';
+        scanPct.textContent = '100%';
+        scanLabel.textContent = '扫描完成，正在汇总';
+        setTimeout(function(){
+          junkScan.classList.remove('show');
+          junkDone.classList.remove('hide');
+          scanBar.style.width = '0%';
+          junkBusy = false;
+          toast('扫描完成：发现 7 项可清理，共 35.2 MB（演示）');
+        }, 380);
+      } else {
+        scanBar.style.width = p + '%';
+        scanPct.textContent = Math.round(p) + '%';
+        scanFile.textContent = scanPaths[Math.floor(p / 21) % scanPaths.length];
+      }
+    }, 150);
+  });
+  junkDoneBtn.addEventListener('click', function(){ toast('清理完成（演示）'); });
+
+  /* ---------- 进程 CPU 轻微跳动 ---------- */
+  var cpuCells = $$('.trow .cpu');
+  setInterval(function(){
+    cpuCells.forEach(function(c){
+      var v = (Math.random() * 9 + 0.2).toFixed(1);
+      c.textContent = v + '%';
+    });
+  }, 2600);
+
+  /* ---------- 启动项开关 ---------- */
+  $$('.trow.startup .switch').forEach(function(sw){
+    bindSwitch(sw, function(on){
+      var row = sw.closest('.trow');
+      var pill = $('.pill', row);
+      var name = row.querySelector('.startup-name').textContent.trim();
+      pill.className = 'pill ' + (on ? 'on' : 'off');
+      pill.textContent = on ? '已启用' : '已禁用 · 可还原';
+      toast(on ? ('已重新启用：' + name) : ('已禁用：' + name + '，原文已备份，可一键还原'));
+    });
+  });
+
+  /* ---------- 设置：主题包、背景、压暗 ---------- */
+  var themeRow = $('#themeRow'), themeCards = $$('#themeRow .tcard');
+  themeCards.forEach(function(c){
+    c.addEventListener('click', function(){
+      themeCards.forEach(function(x){ x.classList.remove('on'); });
+      c.classList.add('on');
+      app.dataset.theme = c.dataset.theme;
+      var name = c.textContent.trim();
+      var dim = { deep: 46, graphite: 46, pine: 48, clay: 48 }[c.dataset.theme] || 46;
+      dimRange.value = dim;
+      dimVal.textContent = dim + '%';
+      appDim.style.opacity = (dim / 100).toFixed(2);
+      toast('已切换主题包：' + name);
+    });
+  });
+  function bindSeg(segId, cb){
+    var seg = $('#' + segId);
+    $$('button', seg).forEach(function(b){
+      b.addEventListener('click', function(){
+        $$('button', seg).forEach(function(x){ x.classList.remove('on'); });
+        b.classList.add('on');
+        cb(b.dataset.val);
+      });
+    });
+  }
+  bindSeg('bgTypeSeg', function(v){ toast('背景类型：' + v + '（演示）'); });
+  bindSeg('bgFitSeg', function(v){ toast('背景展示方式：' + v + '（演示）'); });
+  var dimRange = $('#dimRange'), dimVal = $('#dimVal'), appDim = $('#appDim');
+  dimRange.addEventListener('input', function(){
+    dimVal.textContent = dimRange.value + '%';
+    appDim.style.opacity = (dimRange.value / 100).toFixed(2);
+  });
+  /* 设置面板里的通用开关 */
+  $$('.set-tg .switch').forEach(function(sw){
+    bindSwitch(sw, function(on){
+      var label = sw.closest('.tg').querySelector('b').textContent;
+      toast((on ? '已开启：' : '已关闭：') + label);
+    });
+  });
+  /* 顶部刷新按钮 */
+  $('#refreshBtn').addEventListener('click', function(){ toast('已刷新当前页面数据（演示）'); });
+
+  /* ---------- 入场动画 ---------- */
+  if ('IntersectionObserver' in window) {
+    var io = new IntersectionObserver(function(entries){
+      entries.forEach(function(en){
+        if (en.isIntersecting) { en.target.classList.add('in'); io.unobserve(en.target); }
+      });
+    }, {threshold: 0.06});
+    $$('.reveal').forEach(function(el){ io.observe(el); });
+  }
+})();
+</script>
+</body>
+</html>
