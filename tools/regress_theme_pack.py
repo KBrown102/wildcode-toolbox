@@ -39,7 +39,7 @@ def main():
     print("[1] themes:", [t["id"] for t in g["themes"]])
     print("[1] themePack:", g["themePack"], "| theme:", g["theme"],
           "| bgKind:", g["bgKind"], "| bgUrl:", g["bgUrl"])
-    assert [t["id"] for t in g["themes"]] == ["deep", "graphite", "pine", "clay"], "主题清单不符"
+    assert [t["id"] for t in g["themes"]] == ["rock", "sea", "pine", "sand", "paper"], "主题清单不符"
 
     # 2. 套 pine
     r = api.apply_theme_pack("pine")
@@ -53,13 +53,20 @@ def main():
     assert cur.get("bgImage") == "theme://pine"
     assert os.path.isfile(jpg), "内置背景未落地"
 
-    # 3. 切 clay
-    r2 = api.apply_theme_pack("clay")
+    # 3. 切 paper
+    r2 = api.apply_theme_pack("paper")
     cur2 = settings.load_config().get("app", {})
-    print("[3] apply clay:", r2["ok"], "| pack:", r2.get("themePack"),
+    print("[3] apply paper:", r2["ok"], "| pack:", r2.get("themePack"),
           "| kind:", r2.get("bgKind"), "| url:", r2.get("bgUrl"))
     assert r2["ok"] is True
-    assert cur2.get("bgImage") == "theme://clay"
+    assert cur2.get("bgImage") == "theme://paper"
+
+    # 3b. 旧版 id 兼容：clay 自动落到 sand
+    r_old = api.apply_theme_pack("clay")
+    cur_old = settings.load_config().get("app", {})
+    print("[3b] apply legacy clay:", r_old["ok"], "| pack:", r_old.get("themePack"))
+    assert r_old["ok"] is True and r_old.get("themePack") == "sand"
+    assert cur_old.get("bgImage") == "theme://sand"
 
     # 4. 非法包
     r3 = api.apply_theme_pack("nope")

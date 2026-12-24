@@ -33,12 +33,14 @@ SCALE = 1.0
 # 一套底色 + 一个强调色，其余层级由明度差推出来：卡片比页面亮 3~5%，
 # 按钮再亮一点，描边只比卡片亮一点点。层级靠底色差，不靠黑框。
 THEMES = {
-    "deep": {"label": "深海", "base": "#0d1420", "accent": "#6f93cd", "tint": "#9db4d6"},
-    "graphite": {"label": "石墨", "base": "#111316", "accent": "#8a95a6", "tint": "#a9b3bf"},
-    "pine": {"label": "松林", "base": "#0e1413", "accent": "#68a089", "tint": "#9dbfae"},
-    "clay": {"label": "陶土", "base": "#141110", "accent": "#bd875e", "tint": "#c9a887"},
+    "rock": {"label": "岩灰", "base": "#121316", "accent": "#8a95a6", "tint": "#b6bcc6"},
+    "sea": {"label": "暮海", "base": "#0d1219", "accent": "#6f93cd", "tint": "#9db4d6"},
+    "pine": {"label": "松风", "base": "#0e1413", "accent": "#68a089", "tint": "#9dbfae"},
+    "sand": {"label": "砂野", "base": "#141110", "accent": "#bd875e", "tint": "#c9a887"},
+    "paper": {"label": "墨笺", "base": "#161513", "accent": "#a9997a", "tint": "#c4b89f"},
 }
-THEME_ORDER = ["deep", "graphite", "pine", "clay"]
+THEME_ORDER = ["rock", "sea", "pine", "sand", "paper"]
+THEME_ALIASES = {"deep": "sea", "graphite": "rock", "clay": "sand"}
 
 
 def _hex(value):
@@ -59,8 +61,9 @@ def rgb_plain(value):
     return tuple(int(value[i:i + 2], 16) for i in (0, 2, 4))
 
 
-def build_palette(theme_id="deep", accent=None):
-    conf = THEMES.get(theme_id) or THEMES["deep"]
+def build_palette(theme_id="rock", accent=None):
+    theme_id = THEME_ALIASES.get(theme_id, theme_id)
+    conf = THEMES.get(theme_id) or THEMES["rock"]
     base = conf["base"]
     main = _hex(accent) if accent else conf["accent"]
     white = "#ffffff"
@@ -165,8 +168,9 @@ def apply_palette(theme_id=None, accent=None):
     """把调色板写进 C；在创建任何控件之前调用。"""
     if theme_id is None or accent is None:
         conf = app_settings.load_config().get("app") or {}
-        theme_id = theme_id or conf.get("theme") or "deep"
+        theme_id = theme_id or conf.get("theme") or "rock"
         accent = accent if accent is not None else (conf.get("accent") or "")
+    theme_id = THEME_ALIASES.get(theme_id, theme_id)
     palette = build_palette(theme_id, accent or None)
     for key, value in palette.items():
         setattr(C, key, value)

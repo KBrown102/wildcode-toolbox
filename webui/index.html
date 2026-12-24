@@ -143,7 +143,7 @@ window.addEventListener('error', function (event) {
     <section class="page" id="page-disk" hidden>
       <div class="page-head">
         <h1>垃圾清理</h1>
-        <span class="sub">只碰系统与软件产生的临时文件、缓存和日志</span>
+        <span class="sub">清理临时文件、缓存和日志，也可清空回收站（永久删除、不可恢复）</span>
         <span class="count" id="disk-count">—</span>
       </div>
       <div class="page-body">
@@ -285,13 +285,15 @@ window.addEventListener('error', function (event) {
         <span class="sub">改外观当场生效，不用重启</span>
         <span class="count" id="set-version">—</span>
       </div>
-      <div class="page-body" style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:start;align-content:start">
-        <div class="panel">
+      <div class="page-body" style="align-content:start">
+        <div class="panel" id="set-appearance">
           <h3>外观</h3>
-          <div class="row-actions" id="set-themes"></div>
-          <div class="field" style="margin-top:4px">
-            <span class="k">主色（强调色）</span>
-            <input type="color" id="set-accent" style="width:44px;height:30px;border:0;background:none;cursor:pointer">
+          <p class="note" style="margin-top:-4px">每套主题包含一套配色和一张自带背景素材，选中后同时生效；版式不变，改完立即生效。</p>
+          <div id="set-themes"></div>
+          <div class="theme-accent-row">
+            <span class="k">强调色</span>
+            <input type="color" id="set-accent" title="自定义强调色">
+            <span class="note" id="set-accent-note">当前跟随主题预设，点色块可自定</span>
             <button class="btn sm ghost" id="set-accent-reset">恢复跟随主题</button>
           </div>
           <div class="field">
@@ -323,10 +325,14 @@ window.addEventListener('error', function (event) {
           <div class="field">
             <span class="k">当前版本</span>
             <span class="note" id="set-cur-version">—</span>
-            <span style="flex:1"></span>
-            <button class="btn sm" id="set-release">打开发布页</button>
           </div>
           <div class="field">
+            <span class="k">相关链接</span>
+            <span class="note" style="flex:1;min-width:0">产品官网与 GitHub 发布页</span>
+            <button class="btn sm ghost" id="set-site">官网</button>
+            <button class="btn sm" id="set-release">打开发布页</button>
+          </div>
+          <div class="field wrap">
             <span class="k">自动检查</span>
             <button class="btn sm ghost" id="set-auto">—</button>
             <span class="note">间隔</span>
@@ -342,7 +348,7 @@ window.addEventListener('error', function (event) {
             <button class="btn sm primary" id="set-check">立即检查</button>
           </div>
           <p class="note" id="set-detail"></p>
-          <div class="panel" style="background:rgba(0,0,0,.16);padding:10px 12px">
+          <div class="panel" style="background:rgba(255,255,255,.022);padding:10px 12px;box-shadow:none">
             <div class="log" id="set-notes" style="max-height:82px;flex:none">点「立即检查」查看 GitHub 上的最新版本与发布说明。</div>
           </div>
           <div class="bar"><i id="set-dl-bar"></i></div>

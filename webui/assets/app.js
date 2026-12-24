@@ -120,21 +120,33 @@ function showMenu(x, y, items) {
   setTimeout(() => document.addEventListener('mousedown', close), 0);
 }
 
-/* 四套主题只差底色与强调色，玻璃配方不动；清单以后端下发为准，这份仅兜底 */
+/* 五套主题取自壁纸的岩灰 / 暮海 / 松风 / 砂野 / 墨笺；清单以后端下发为准，这份仅兜底 */
 const FALLBACK_THEMES = {
-  deep: { label: '深海', base: '#0d1420', accent: '#6f93cd' },
-  graphite: { label: '石墨', base: '#111316', accent: '#8a95a6' },
-  pine: { label: '松林', base: '#0e1413', accent: '#68a089' },
-  clay: { label: '陶土', base: '#141110', accent: '#bd875e' },
+  rock: { label: '岩灰', base: '#121316', panel: '#17181c', accent: '#8a95a6' },
+  sea: { label: '暮海', base: '#0d1219', panel: '#121821', accent: '#6f93cd' },
+  pine: { label: '松风', base: '#0e1413', panel: '#131a18', accent: '#68a089' },
+  sand: { label: '砂野', base: '#141110', panel: '#1a1614', accent: '#bd875e' },
+  paper: { label: '墨笺', base: '#161513', panel: '#1b1a17', accent: '#a9997a' },
 };
 let themePacks = Object.assign({}, FALLBACK_THEMES);
 
+function hexToRgb(hex) {
+  const match = /^#?([0-9a-f]{6})$/i.exec(String(hex || '').trim());
+  if (!match) return '';
+  const value = parseInt(match[1], 16);
+  return ((value >> 16) & 255) + ', ' + ((value >> 8) & 255) + ', ' + (value & 255);
+}
+
 function applyLook(themeId, accent) {
-  const spec = themePacks[themeId] || themePacks.pine || FALLBACK_THEMES.pine;
+  const spec = themePacks[themeId] || themePacks.rock || FALLBACK_THEMES.rock;
   const root = document.documentElement;
+  const color = accent || spec.accent;
   root.style.setProperty('--base', spec.base);
-  root.style.setProperty('--accent', accent || spec.accent);
-  root.style.setProperty('--accent-deep', accent || spec.accent);
+  root.style.setProperty('--panel', spec.panel || spec.base);
+  root.style.setProperty('--accent', color);
+  root.style.setProperty('--accent-deep', color);
+  const rgb = hexToRgb(color) || hexToRgb(spec.accent);
+  if (rgb) root.style.setProperty('--accent-rgb', rgb);
 }
 
 function setThemePacks(list) {

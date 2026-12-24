@@ -2,7 +2,7 @@
 (function () {
   const { $, esc, fmtBytes, toast, rpc, confirm } = window.WT;
 
-  const CATEGORIES = ['临时文件', '系统更新缓存', '日志与转储', '浏览器缓存', '缩略图缓存'];
+  const CATEGORIES = ['回收站', '临时文件', '系统更新缓存', '日志与转储', '浏览器缓存', '缩略图缓存'];
 
   let rows = [];
   let timer = null;
@@ -183,7 +183,8 @@
       row.size = item.size || 0;
       row.error = item.error || '';
       if (row.status === 'done' && row.size > 0 && !row.touched) {
-        row.checked = true;
+        // 回收站是不可恢复的个人数据，默认不勾选，必须手动选
+        row.checked = row.kind !== 'recycle_bin';
         row.touched = true;
       }
     });
@@ -206,7 +207,10 @@
     $('#status-text').textContent = '垃圾扫描完成';
     pushLog(`扫描完成：${bad.length} 项有垃圾，${good.length} 项已经干净，合计 ${fmtBytes(sum)}。`);
     bad.forEach(row => pushLog(`  ${row.name}：${row.files} 个文件，${fmtBytes(row.size)}`));
-    if (bad.length) pushLog('有可清理内容的项已默认勾选，检查一遍再点「清理选中项」。');
+    if (bad.length) pushLog('有可清理内容的项已默认勾选（回收站除外），检查一遍再点「清理选中项」。');
+    if (bad.some(row => row.kind === 'recycle_bin')) {
+      pushLog('回收站里也有内容，默认没有勾选；需要清空请手动勾选后一起清理。');
+    }
   }
 
   async function startScan() {
@@ -308,10 +312,10 @@
     let tail = '排队中';
     if (item.status === 'cleaning') {
       icon = '<span class="spin"></span>';
-      tail = item.total ? `${item.done}/${item.total} 个文件` : '正在统计 …';
+      tail = item.total ? `${item.done}/${item.total} 个项目` : '正在统计 …';
     } else if (item.status === 'done') {
       icon = '<span class="dot ok"></span>';
-      tail = `删除 ${item.deleted} 个 · 释放 ${fmtBytes(item.freed || 0)}` +
+      tail = `${item.kind === 'recycle_bin' ? '清空' : '删除'} ${item.deleted} 个 · 释放 ${fmtBytes(item.freed || 0)}` +
         (item.failed ? ` · 跳过 ${item.failed}` : '');
     } else if (item.status === 'cancel') {
       icon = '<span class="dot warn"></span>';
@@ -357,7 +361,9 @@
 
   function paintDone(state) {
     showOverlay(false);
-    const okItems = (state.items || []).filter(item => item.status === 'done' && item.deleted > 0);
+    const allItems = state.items || [];
+    const onlyRecycle = allItems.length > 0 && allItems.every(item => item.kind === 'recycle_bin');
+    const okItems = allItems.filter(item => item.status === 'done' && item.deleted > 0);
 
     const ball = $('#disk-done-ball');
     const checkSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="#06120d" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg>';
@@ -369,8 +375,8 @@
       ? `已取消，删掉 <em class="num-hl warn">${state.deleted}</em> 个文件`
       : `完成 <em class="num-hl">${okItems.length}</em> 项清理，释放 <em class="num-hl">${fmtBytes(state.freed || 0)}</em>`;
     $('#disk-done-sub').textContent = state.cancelled
-      ? `已处理 ${state.filesDone || 0} / 共 ${state.filesTotal || 0} 个文件 · 用时 ${state.elapsed || 0} 秒`
-      : `共处理 ${(state.deleted || 0) + (state.failed || 0)} 个文件 · 跳过 ${state.failed || 0} 个 · 用时 ${state.elapsed || 0} 秒`;
+      ? `已处理 ${state.filesDone || 0} / 共 ${state.filesTotal || 0} 个${onlyRecycle ? '项目' : '文件'} · 用时 ${state.elapsed || 0} 秒`
+      : `共处理 ${(state.deleted || 0) + (state.failed || 0)} 个${onlyRecycle ? '项目' : '文件'} · 跳过 ${state.failed || 0} 个 · 用时 ${state.elapsed || 0} 秒`;
 
     const blank = () => ({ clean: 0, cancel: 0, files: 0, freed: 0, skipped: 0 });
     const byCat = new Map();
@@ -393,18 +399,22 @@
         if (cell.cancel) parts.push(`中断 ${cell.cancel} 项`);
         parts.push(`释放 <em class="num-hl">${fmtBytes(cell.freed)}</em>`);
         if (cell.skipped) parts.push(`跳过 ${cell.skipped}`);
+        const unit = name === '回收站' ? '个项目' : '个文件';
         return `
       <div class="ovl-card">
         <div class="t"><span class="dot ${cell.files ? 'warn' : 'ok'}"></span>${esc(name)}</div>
-        <div class="v">${cell.files} 个文件</div>
+        <div class="v">${cell.files} ${unit}</div>
         <div class="u">${parts.join(' · ')}</div>
       </div>`;
       }).join('');
+    const recycleLeft = (state.items || []).some(item => item.kind === 'recycle_bin' && item.failed);
     $('#disk-done-note').textContent = state.cancelled
       ? '清理已中断，删掉的文件不会回来；剩下的下次再清。'
       : (state.failed
-        ? `有 ${state.failed || 0} 个文件正被程序占用，跳过了。关掉相关程序再扫一遍就能清掉。`
-        : '没有跳过的文件。');
+        ? (recycleLeft
+          ? `有 ${state.failed || 0} 个项目没能清理，回收站里剩余的项目可能正被占用，关掉相关程序后再试。`
+          : `有 ${state.failed || 0} 个文件正被程序占用，跳过了。关掉相关程序再扫一遍就能清掉。`)
+        : (onlyRecycle ? '没有跳过的项目。' : '没有跳过的文件。'));
   }
 
   async function clean() {
@@ -415,12 +425,20 @@
     }
     const size = checked.reduce((sum, row) => sum + (row.size || 0), 0);
     const files = checked.reduce((sum, row) => sum + (row.files || 0), 0);
+    const hasRecycle = checked.some(row => row.kind === 'recycle_bin');
+    const notes = [
+      '1. 删除的是临时文件与缓存，属于不可恢复操作；',
+      '2. 正在被程序占用的文件会自动跳过；',
+      '3. 不会删除任何目录结构和个人资料。',
+    ];
+    if (hasRecycle) {
+      notes.push('4. 已勾选回收站：回收站会被清空，里面的文件和文件夹将永久删除、无法恢复。');
+    }
     const ok = await confirm({
-      title: '确认清理',
-      body: `将删除以下 ${checked.length} 个位置中的 ${files} 个文件，预计释放 ${fmtBytes(size)}。\n\n` +
-            '注意：\n1. 删除的是临时文件与缓存，属于不可恢复操作；\n' +
-            '2. 正在被程序占用的文件会自动跳过；\n3. 不会删除任何目录结构和个人资料。',
-      ok: '开始清理',
+      title: hasRecycle ? '确认清理（含回收站）' : '确认清理',
+      body: `将清理以下 ${checked.length} 个位置中的 ${files} 个项目，预计释放 ${fmtBytes(size)}。\n\n` +
+            '注意：\n' + notes.join('\n'),
+      ok: hasRecycle ? '清空并清理' : '开始清理',
       danger: true,
     });
     if (!ok) return;

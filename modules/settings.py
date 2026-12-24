@@ -69,7 +69,7 @@ def register_defaults(section, defaults):
 def _defaults():
     base = {
         "app": {
-            "theme": "deep",
+            "theme": "rock",
             "themePack": "",
             "accent": "",
             "bgImage": "",

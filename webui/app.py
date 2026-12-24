@@ -76,26 +76,38 @@ BG_FIT = ("cover", "contain", "tile", "center")  # 铺满 / 完整 / 平铺 / �
 BG_MAX_FRAMES = 90                              # 动图转 GIF 时最多保留的帧数
 
 # 主题包：配色 + 配套背景 + 压暗成套绑定。点一个包，配色/背景/压暗一起换上。
-# base/accent 沿用早先四套配色；fit/dim 是这套配套背景的默认贴合与压暗。
+# 五套取自 WildCode 壁纸的「岩灰 / 暮海 / 松风 / 砂野 / 墨笺」，base/panel 决定底色与面板层次。
 THEME_PACKS = {
-    "deep": {
-        "label": "深海", "base": "#0d1420", "accent": "#6f93cd",
-        "fit": "cover", "dim": 28,
+    "rock": {
+        "label": "岩灰", "base": "#121316", "panel": "#17181c", "accent": "#8a95a6",
+        "fit": "cover", "dim": 32,
     },
-    "graphite": {
-        "label": "石墨", "base": "#111316", "accent": "#8a95a6",
-        "fit": "cover", "dim": 24,
+    "sea": {
+        "label": "暮海", "base": "#0d1219", "panel": "#121821", "accent": "#6f93cd",
+        "fit": "cover", "dim": 32,
     },
     "pine": {
-        "label": "松林", "base": "#0e1413", "accent": "#68a089",
-        "fit": "cover", "dim": 30,
+        "label": "松风", "base": "#0e1413", "panel": "#131a18", "accent": "#68a089",
+        "fit": "cover", "dim": 34,
     },
-    "clay": {
-        "label": "陶土", "base": "#141110", "accent": "#bd875e",
-        "fit": "cover", "dim": 30,
+    "sand": {
+        "label": "砂野", "base": "#141110", "panel": "#1a1614", "accent": "#bd875e",
+        "fit": "cover", "dim": 36,
+    },
+    "paper": {
+        "label": "墨笺", "base": "#161513", "panel": "#1b1a17", "accent": "#a9997a",
+        "fit": "cover", "dim": 40,
     },
 }
-THEME_ORDER = ["deep", "graphite", "pine", "clay"]
+THEME_ORDER = ["rock", "sea", "pine", "sand", "paper"]
+# 旧版主题 id 继续认，已有配置升级后自动落到对应的新主题
+THEME_ALIASES = {"deep": "sea", "graphite": "rock", "clay": "sand"}
+
+
+def normalize_theme_pack_id(pack_id):
+    """把主题 id（含旧版别名）规整成当前主题包 id；不认识的回空串。"""
+    pid = THEME_ALIASES.get(str(pack_id or "").strip(), str(pack_id or "").strip())
+    return pid if pid in THEME_PACKS else ""
 
 
 def theme_pack_list():
@@ -105,17 +117,18 @@ def theme_pack_list():
 
 def _theme_pack_file(pack_id):
     """主题包内置背景的绝对路径；包不存在或文件缺失回空串。"""
-    if pack_id not in THEME_PACKS:
+    pid = normalize_theme_pack_id(pack_id)
+    if not pid:
         return ""
-    path = os.path.join(BASE_DIR, "assets", "themes", pack_id, "bg.jpg")
+    path = os.path.join(BASE_DIR, "assets", "themes", pid, "bg.jpg")
     return path if os.path.isfile(path) else ""
 
 
 def _theme_pack_id(source):
-    """背景源若是内置主题包（theme://<id>），返回包 id，否则回空串。"""
+    """背景源若是内置主题包（theme://<id>），返回规整后的包 id，否则回空串。"""
     source = (source or "").strip()
     if source.startswith("theme://"):
-        return source[len("theme://"):].strip()
+        return normalize_theme_pack_id(source[len("theme://"):])
     return ""
 
 MODE_LABELS = {"direct": "直连 IP", "relay": "分片转发", "ca": "证书模式"}
@@ -392,16 +405,17 @@ def snapshot():
         is_admin = bool(ctypes.windll.shell32.IsUserAnAdmin())
     except Exception:  # noqa: BLE001
         is_admin = False
+    active_theme = normalize_theme_pack_id(app_conf.get("themePack") or app_conf.get("theme")) or "rock"
     return {
         "cards": cards,
         "count": "%d / %d 已启用" % (enabled_count, len(cards)),
         "isAdmin": is_admin,
         "version": appinfo.APP_VERSION,
         "fullVersion": appinfo.version_text(),
-        "theme": app_conf.get("theme") or "pine",
-        "themePack": app_conf.get("themePack") or app_conf.get("theme") or "pine",
+        "theme": normalize_theme_pack_id(app_conf.get("theme")) or active_theme,
+        "themePack": active_theme,
         "accent": app_conf.get("accent") or "",
-        "bgDim": app_conf.get("bgDim", 30),
+        "bgDim": app_conf.get("bgDim", THEME_PACKS[active_theme]["dim"]),
         "bgFit": app_conf.get("bgFit") or "cover",
         "bgKind": bg_kind(),
         "bgMuted": bool(app_conf.get("bgMuted", True)),
@@ -1393,8 +1407,10 @@ class Api(object):
     def disk_targets(self):
         return [{"name": t["name"], "path": t["path"], "desc": t["desc"],
                  "category": t.get("category") or "临时文件",
+                 "kind": t.get("kind") or disk_cleaner.DIR_KIND,
                  "needAdmin": bool(t.get("need_admin")),
-                 "exists": os.path.isdir(t["path"])}
+                 "exists": True if t.get("kind") == disk_cleaner.RECYCLE_KIND
+                           else os.path.isdir(t["path"])}
                 for t in disk_cleaner.get_targets()]
 
     def disk_scan_start(self):
@@ -1420,7 +1436,8 @@ class Api(object):
     def disk_scan(self):
         rows = []
         for target in disk_cleaner.get_targets():
-            stats = disk_cleaner.scan_target(target["path"])
+            stats = disk_cleaner.scan_target(
+                target["path"], kind=target.get("kind") or disk_cleaner.DIR_KIND)
             rows.append({"path": target["path"], "name": target["name"],
                          "size": stats["size"], "files": stats["files"]})
         return rows
@@ -1468,6 +1485,9 @@ class Api(object):
         return job.cancel()
 
     def open_path(self, path):
+        if path == disk_cleaner.RECYCLE_PATH:
+            subprocess.Popen(["explorer.exe", "shell:RecycleBinFolder"])
+            return True
         common.open_path(path)
         return True
 
@@ -1595,11 +1615,12 @@ class Api(object):
             autostart_on = bool(autostart.is_enabled())
         except Exception:  # noqa: BLE001
             autostart_on = False
+        active_theme = normalize_theme_pack_id(app_conf.get("themePack") or app_conf.get("theme")) or "rock"
         return {
             "version": appinfo.APP_VERSION,
             "portable": not updater.installed_by_setup(),
-            "theme": app_conf.get("theme") or "pine",
-            "themePack": app_conf.get("themePack") or app_conf.get("theme") or "pine",
+            "theme": normalize_theme_pack_id(app_conf.get("theme")) or active_theme,
+            "themePack": active_theme,
             "accent": app_conf.get("accent") or "",
             "bgImage": app_conf.get("bgImage") or "",
             "bgUrl": bg_url(),
@@ -1609,7 +1630,7 @@ class Api(object):
             "bgMuted": bool(app_conf.get("bgMuted", True)),
             "bgVolume": int(app_conf.get("bgVolume", 40) or 0),
             "bgPaused": bool(app_conf.get("bgPaused", False)),
-            "bgDim": int(app_conf.get("bgDim", 30) or 0),
+            "bgDim": int(app_conf.get("bgDim", THEME_PACKS[active_theme]["dim"]) or 0),
             "closeAction": app_conf.get("closeAction") or "tray",
             "hideHint": bool(app_conf.get("hideHint", True)),
             "trayMetrics": bool(app_conf.get("trayMetrics", True)),
@@ -1630,8 +1651,11 @@ class Api(object):
                    "updateAuto", "updateInterval"}
         if key not in allowed:
             return {"ok": False, "reason": "不认识的设置项：%s" % key}
-        if key == "themePack" and str(value) not in THEME_PACKS:
-            return {"ok": False, "reason": "没有这个主题包：%s" % value}
+        if key == "themePack":
+            pack_id = normalize_theme_pack_id(value)
+            if not pack_id:
+                return {"ok": False, "reason": "没有这个主题包：%s" % value}
+            value = pack_id
         if key == "bgFit" and str(value) not in BG_FIT:
             return {"ok": False, "reason": "展示方式只有 cover / contain / tile / center"}
         if key == "bgVolume":
@@ -1658,9 +1682,10 @@ class Api(object):
 
     def apply_theme_pack(self, pack_id):
         """整套套用主题包：配色 + 内置背景 + 压暗一次落盘，避免多次往返中途不一致。"""
-        pack_id = str(pack_id or "").strip()
-        if pack_id not in THEME_PACKS:
-            return {"ok": False, "reason": "没有这个主题包：%s" % pack_id}
+        raw_id = str(pack_id or "").strip()
+        pack_id = normalize_theme_pack_id(raw_id)
+        if not pack_id:
+            return {"ok": False, "reason": "没有这个主题包：%s" % raw_id}
         pack = THEME_PACKS[pack_id]
         ok = settings.save_app(
             theme=pack_id, themePack=pack_id,
@@ -2083,15 +2108,43 @@ class _QuietHandler(http.server.SimpleHTTPRequestHandler):
             else:
                 self._send_bg(base)
             return
+        # 设置页主题卡的背景缩略图：直接用内置主题包里的 bg.jpg
+        raw_path = self.path.split("?")[0]
+        if raw_path.startswith("/theme/"):
+            parts = raw_path[len("/theme/"):].split("/")
+            if len(parts) == 2 and parts[1] == "bg.jpg":
+                self._send_theme_image(parts[0])
+                return
         # HTML 背景里引用的 css/js/图片，从用户那个 html 所在目录读
-        if self.path.split("?")[0].startswith("/_bgasset/"):
+        if raw_path.startswith("/_bgasset/"):
             self._send_asset()
             return
         # 文件夹组件的预览：图片 / PDF / 音视频按原文件流出去
-        if self.path.split("?")[0].startswith("/folder_raw"):
+        if raw_path.startswith("/folder_raw"):
             self._send_raw()
             return
         super().do_GET()
+
+    def _send_theme_image(self, pack_id):
+        path = _theme_pack_file(pack_id)
+        if not path:
+            self.send_error(404)
+            return
+        try:
+            with open(path, "rb") as handle:
+                body = handle.read()
+        except OSError:
+            self.send_error(404)
+            return
+        try:
+            self.send_response(200)
+            self.send_header("Content-Type", "image/jpeg")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "public, max-age=86400")
+            self.end_headers()
+            self.wfile.write(body)
+        except OSError:
+            pass
 
     def _send_asset(self):
         folder = _bg_page_dir()

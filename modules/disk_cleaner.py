@@ -1,10 +1,13 @@
 # -*- coding: utf-8 -*-
 """磁盘垃圾清理模块。
 
-只清理系统与软件产生的临时文件、缓存、日志，不触碰用户文档、图片、下载等个人资料。
-所有删除动作仅删除文件本身，不删除目标目录结构；被占用的文件会自动跳过并计入失败数。
+清理系统与软件产生的临时文件、缓存、日志，外加可选的回收站清空；
+不触碰用户文档、图片、下载等个人资料（回收站需要用户主动勾选并二次确认）。
+目录清理只删除文件本身，不删除目标目录结构；被占用的文件会自动跳过并计入失败数。
+回收站走系统 shell API（SHQueryRecycleBinW / SHEmptyRecycleBinW），不直接删 $Recycle.Bin。
 """
 
+import ctypes
 import os
 import stat
 import threading
@@ -13,7 +16,115 @@ from concurrent.futures import ThreadPoolExecutor
 
 # 每个清理项需要保留的最小豁免条件：这里不做时间过滤，全部按"删除目标目录内的文件"处理。
 
-CATEGORY_ORDER = ("临时文件", "系统更新缓存", "日志与转储", "浏览器缓存", "缩略图缓存")
+CATEGORY_ORDER = ("回收站", "临时文件", "系统更新缓存", "日志与转储", "浏览器缓存", "缩略图缓存")
+
+RECYCLE_CATEGORY = "回收站"
+RECYCLE_PATH = "回收站"
+RECYCLE_KIND = "recycle_bin"
+DIR_KIND = "dir"
+
+# SHEmptyRecycleBinW 的标志位：不弹系统确认框、不显示进度窗、不播放音效
+SHERB_NOCONFIRMATION = 0x00000001
+SHERB_NOPROGRESSUI = 0x00000002
+SHERB_NOSOUND = 0x00000004
+
+
+class _SHQUERYRBINFO(ctypes.Structure):
+    _fields_ = [
+        ("cbSize", ctypes.c_ulong),
+        ("i64Size", ctypes.c_longlong),
+        ("i64NumItems", ctypes.c_longlong),
+    ]
+
+
+_SHELL32 = None
+
+
+def _get_shell32():
+    global _SHELL32
+    if _SHELL32 is None:
+        shell32 = ctypes.WinDLL("shell32", use_last_error=True)
+        shell32.SHQueryRecycleBinW.argtypes = [
+            ctypes.c_wchar_p, ctypes.POINTER(_SHQUERYRBINFO)]
+        shell32.SHQueryRecycleBinW.restype = ctypes.c_long
+        shell32.SHEmptyRecycleBinW.argtypes = [
+            ctypes.c_void_p, ctypes.c_wchar_p, ctypes.c_ulong]
+        shell32.SHEmptyRecycleBinW.restype = ctypes.c_long
+        _SHELL32 = shell32
+    return _SHELL32
+
+
+def _hresult_text(rc: int) -> str:
+    code = int(rc) & 0xFFFFFFFF
+    return "HRESULT 0x%08X" % code
+
+
+def recycle_bin_stats() -> dict:
+    """查询资源管理器回收站的总大小与项目数（所有驱动器合计）。
+
+    通过 shell API 读，不直接碰 $Recycle.Bin 目录：那里有每个 SID 的子目录
+    和 $I/$R 配对文件，自己删会留下残元数据。
+    """
+    if os.name != "nt":
+        return {"files": 0, "size": 0, "ok": False, "error": "仅支持 Windows"}
+    info = _SHQUERYRBINFO()
+    info.cbSize = ctypes.sizeof(info)
+    rc = _get_shell32().SHQueryRecycleBinW(None, ctypes.byref(info))
+    if rc < 0:
+        return {"files": 0, "size": 0, "ok": False,
+                "error": "读取回收站失败（%s）" % _hresult_text(rc)}
+    return {
+        "files": max(int(info.i64NumItems), 0),
+        "size": max(int(info.i64Size), 0),
+        "ok": True,
+        "error": "",
+    }
+
+
+def empty_recycle_bin(progress_cb=None, cancel=None) -> dict:
+    """用系统 API 清空回收站，返回与 clean_target 相同结构的统计结果。"""
+    before = recycle_bin_stats()
+    if not before["ok"]:
+        raise RuntimeError(before["error"] or "读取回收站失败")
+    total = before["files"]
+    if total == 0 and before["size"] == 0:
+        return {"path": RECYCLE_PATH, "deleted": 0, "failed": 0, "freed": 0,
+                "removed_dirs": 0, "errors": [], "total": 0, "cancelled": False}
+    if cancel is not None and cancel.is_set():
+        return {"path": RECYCLE_PATH, "deleted": 0, "failed": 0, "freed": 0,
+                "removed_dirs": 0, "errors": [], "total": total, "cancelled": True}
+    if progress_cb:
+        progress_cb({"files": total, "size": before["size"]})
+
+    flags = SHERB_NOCONFIRMATION | SHERB_NOPROGRESSUI | SHERB_NOSOUND
+    rc = _get_shell32().SHEmptyRecycleBinW(None, None, flags)
+    after = recycle_bin_stats()
+
+    if after["ok"]:
+        deleted = max(total - after["files"], 0)
+        freed = max(before["size"] - after["size"], 0)
+        failed = after["files"]
+    else:
+        # 查不到清空后的数量时，按调用结果估算
+        deleted = total if rc >= 0 else 0
+        freed = before["size"] if rc >= 0 else 0
+        failed = 0 if rc >= 0 else total
+
+    errors = []
+    if failed and rc < 0:
+        errors.append("清空回收站未完成（%s），剩余 %d 项" % (_hresult_text(rc), failed))
+    if progress_cb:
+        progress_cb({"done": total, "total": total, "deleted": deleted, "freed": freed})
+    return {
+        "path": RECYCLE_PATH,
+        "deleted": deleted,
+        "failed": failed,
+        "freed": freed,
+        "removed_dirs": 0,
+        "errors": errors,
+        "total": total,
+        "cancelled": False,
+    }
 
 
 def _env(*names):
@@ -52,6 +163,17 @@ def get_targets() -> list:
     ]
 
     targets = []
+    if os.name == "nt":
+        targets.append(
+            {
+                "name": "回收站",
+                "path": RECYCLE_PATH,
+                "desc": "清空回收站内的全部项目，永久删除、不可恢复",
+                "need_admin": False,
+                "category": RECYCLE_CATEGORY,
+                "kind": RECYCLE_KIND,
+            }
+        )
     for name, path, desc, need_admin, category in candidates:
         if path and os.path.isdir(path):
             targets.append(
@@ -61,19 +183,30 @@ def get_targets() -> list:
                     "desc": desc,
                     "need_admin": need_admin,
                     "category": category,
+                    "kind": DIR_KIND,
                 }
             )
     return targets
 
 
-def scan_target(path: str, progress_cb=None) -> dict:
+def scan_target(path: str, progress_cb=None, kind: str = DIR_KIND) -> dict:
     """统计目录内文件数量与总占用大小。
 
     用 scandir 的 DirEntry 一路走：目录项的类型和大小都在枚举时一并取到，
     比 os.walk + os.path.getsize 每个文件少一次系统调用，目录大的时候差得明显。
 
+    kind="recycle_bin" 时走 shell API 查询回收站，不直接遍历 $Recycle.Bin。
+
     progress_cb: 回调 dict {"files": 已统计文件数, "size": 累计字节}
     """
+    if kind == RECYCLE_KIND:
+        stats = recycle_bin_stats()
+        if not stats["ok"]:
+            raise RuntimeError(stats["error"] or "读取回收站失败")
+        if progress_cb:
+            progress_cb({"files": stats["files"], "size": stats["size"]})
+        return {"path": path, "files": stats["files"], "dirs": 0, "size": stats["size"]}
+
     total_size = 0
     file_count = 0
     dir_count = 0
@@ -107,11 +240,16 @@ def scan_target(path: str, progress_cb=None) -> dict:
     return {"path": path, "files": file_count, "dirs": dir_count, "size": total_size}
 
 
-def clean_target(path: str, progress_cb=None, keep_subdirs: bool = True, cancel=None) -> dict:
+def clean_target(path: str, progress_cb=None, keep_subdirs: bool = True, cancel=None,
+                 kind: str = DIR_KIND) -> dict:
     """清理目录内的文件（不删除目录结构本身，keep_subdirs=True 时保留所有子目录）。
 
+    kind="recycle_bin" 时改为调用系统 API 清空回收站。
     cancel: threading.Event，置位后不再往下删（已删掉的文件不回滚）。
     """
+    if kind == RECYCLE_KIND:
+        return empty_recycle_bin(progress_cb=progress_cb, cancel=cancel)
+
     files_to_delete = []
     for root, _dirs, files in os.walk(path, onerror=lambda err: None):
         for name in files:
@@ -192,7 +330,9 @@ def clean_targets(targets, progress_cb=None) -> dict:
                 progress_cb({"name": _name, "index": _index + 1, "total": total, "detail": detail})
 
         try:
-            result = clean_target(path, progress_cb=sub_progress)
+            result = clean_target(
+                path, progress_cb=sub_progress,
+                kind=target.get("kind") or DIR_KIND)
             result["name"] = name
             results.append(result)
         except Exception as exc:  # noqa: BLE001
@@ -222,6 +362,7 @@ class CleanJob:
             "name": t["name"],
             "path": t["path"],
             "category": t.get("category") or "临时文件",
+            "kind": t.get("kind") or DIR_KIND,
             "status": "waiting",
             "total": 0,
             "done": 0,
@@ -280,7 +421,8 @@ class CleanJob:
                 item["freed"] = int(detail.get("freed") or 0)
 
         try:
-            result = clean_target(item["path"], progress_cb=progress, cancel=self._cancel)
+            result = clean_target(item["path"], progress_cb=progress, cancel=self._cancel,
+                                  kind=item.get("kind") or DIR_KIND)
             with self._lock:
                 item["status"] = "cancel" if result["cancelled"] else "done"
                 item["total"] = result["total"]
@@ -328,6 +470,7 @@ class ScanJob:
             "name": t["name"],
             "path": t["path"],
             "category": t.get("category") or "临时文件",
+            "kind": t.get("kind") or DIR_KIND,
             "status": "waiting",
             "files": 0,
             "size": 0,
@@ -374,7 +517,8 @@ class ScanJob:
         with self._lock:
             item["status"] = "scanning"
         try:
-            stats = scan_target(item["path"], progress_cb=progress)
+            stats = scan_target(item["path"], progress_cb=progress,
+                                kind=item.get("kind") or DIR_KIND)
             with self._lock:
                 item["status"] = "done"
                 item["files"] = stats["files"]

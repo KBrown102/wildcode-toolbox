@@ -15,7 +15,7 @@
 
 > **改名说明（v3.5.0.0）**：本版由「WildCode 系统优化工具」更名为「WildCode 工具箱」（英文 WildCode Toolbox）。功能早已超出系统优化范围，图标也是工具箱造型，名称与图形对齐；仓库同步更名为 `KBrown102/wildcode-toolbox`。下文早期段落里的 `WinToolbox.exe`、`%APPDATA%\WinToolbox`、旧产品名属于历史记录，保留未改；当前版本可执行文件名为 `WildCodeToolbox.exe`，数据目录 `%APPDATA%\WildCodeToolbox`。
 
-> **当前版本 v3.9.0.0**：界面外壳从 tkinter 换成 pywebview + WebView2（见 8.12），项目源码在本仓库。
+> **当前版本 v3.10.0.0**：五套主题与壁纸对齐、列表表头跟随主题、垃圾清理支持回收站（见 8.21、8.22）。
 > - v2.0：深色**玻璃拟态（毛玻璃 + 圆角卡片）**界面、导航与程序图标全面接入真实 .ico 图标、
 >   列表项支持**右键菜单**、进程/应用列表显示**真实程序图标**、**PyInstaller 单文件 exe**；
 > - v2.1：新增**右下角系统托盘**（CPU/内存占用显示、内存清理、开机自启、退出）、**无边框窗口**
@@ -130,13 +130,13 @@ WildCodeToolbox.exe --app steam_accel :: 打包后的 exe 同样支持
 | 标签页 | 主要能力 | 关键实现 |
 | --- | --- | --- |
 | **内存清理** | 查看物理内存/使用率/已缓存待机/空闲内存/Top 内存进程；一键清空进程工作集（分别报「工作集摘除」与「可用内存变化」）；**清空待机列表（深度）**；释放系统文件缓存 | `psapi.EmptyWorkingSet` / `NtSetSystemInformation(MemoryPurgeStandbyList)` / `pdh.dll` 计数器 / `SetSystemFileCacheSize` |
-| **垃圾清理** | 扫描 11 类系统与软件临时目录（用户临时文件、系统 Temp、Windows 更新缓存、日志、错误报告、崩溃转储、缩略图缓存、INetCache、Edge/Chrome 缓存等）；勾选后批量清理 | `os.walk` 统计 + 逐文件删除，保留目录结构 |
+| **垃圾清理** | 扫描 11 类系统与软件临时目录（用户临时文件、系统 Temp、Windows 更新缓存、日志、错误报告、崩溃转储、缩略图缓存、INetCache、Edge/Chrome 缓存等）和**回收站**；勾选后批量清理，回收站默认不勾选、确认框会单独提示永久删除 | 目录用 `os.walk` 统计 + 逐文件删除并保留目录结构；回收站走 `SHQueryRecycleBinW` / `SHEmptyRecycleBinW` |
 | **进程管理** | 枚举全部进程（PID/名称/CPU/内存/状态/用户/路径），支持关键字过滤、查看详情、结束进程（优雅 terminate / 强制 kill）、挂起与恢复；列表用**行对象池 + 增量刷新**，切页不再卡顿（见 8.3） | `psutil` + 系统关键进程保护名单 |
 | **应用卸载** | 读取 HKLM/HKLM32/HKCU 三条 Uninstall 注册表分支，列出已安装程序（名称/版本/发行商/大小/安装日期）；一键调起官方卸载程序、可选静默卸载、打开安装目录；列表同样用**行对象池 + 增量刷新**（见 8.4） | `winreg` + `MsiExec /I→/X` 自动改写 |
 | **文件粉碎**（组件，不占导航位） | 在资源管理器里**选中文件 / 文件夹右键「用 WildCode 粉碎」**，弹一个小窗口：①**占用检查**：用 Windows 重启管理器（Restart Manager）查出占用文件的进程；②**解除占用**：RmShutdown 关闭占用程序；③**安全粉碎**：1~7 轮随机数据覆写 + 截断 + 随机改名 + 删除；窗口里也能把文件**直接拖进来**批量加列表 | `rstrtmgr.dll` + `secrets` 随机覆写 + `tkinterdnd2` + `shell_menu`（HKCU verb） |
 | **启动项** | 枚举注册表 Run/RunOnce（HKCU/HKLM/32 位视图）与用户/公共启动文件夹；**可逆禁用**（原文备份）、启用、永久删除、新增启动项 | `winreg` + 本地备份目录 |
 | **组件中心** | **卡片化组件列表**：八个组件（后台低空间预警、项目便签、GitHub 加速、Steam 商城加速、文件粉碎右键菜单、文件站、文件夹、文件搜索）以卡片展示；常驻组件带开关，**默认关闭**（文件粉碎默认开，关掉即删注册表），开启 / 关闭**即时保存生效**（写入 `%APPDATA%\WildCodeToolbox\config.json`）；文件夹、文件搜索卡片没有开关、按钮「打开」直达，其余卡片按钮是「打开配置」进详情页（文件站的服务启停也在详情页）；**详情页**在 WebView2 外壳里，可滚动，文件站、文件夹和文件搜索详情页右上角有「配置说明」入口。**导航顺序**：组件中心在第一位，也是启动后的默认首页（v3.9） | `plugins_host` + `plugins/`（manifest 驱动，见 3.1、8.2） |
-| **设置**（v3.0） | **外观**：4 套配色主题（深海 / 石墨 / 松林 / 陶土；v3.6 起每套带配套背景插画，选主题整套套用）、自定义主色、背景支持图片（PNG/JPG/WEBP/GIF 动图）、视频（mp4 / webm，带静音 / 音量 / 暂停）与 HTML 页面、四档展示方式（铺满 / 完整 / 平铺 / 居中；视频与 HTML 按实际能力置灰部分档位）、背景压暗比例；**更新**：原独立检查更新窗口并进来，自动检查开关与间隔、立即检查、发布说明、下载/校验/安装、跳过版本；**常规**：开机自启、关闭窗口行为（收托盘 / 直接退出 / 每次询问）、首次收托盘提示、托盘 CPU/内存显示 | 配色在 `webui\assets\app.css` 里是一组 CSS 变量，四套主题与自定义主色由 `app.js` 写进 `:root`；背景图由 `app.py` 按窗口尺寸裁成 `_bg.jpg`（视频走后端流，HTML 直接读页面），页面铺底、卡片半透明 + `backdrop-filter`；主题包在 `assets\themes\`（见 8.12–8.15、8.17） |
+| **设置**（v3.0） | **外观**：5 套配色主题（岩灰 / 暮海 / 松风 / 砂野 / 墨笺；取自 WildCode 壁纸的配色与背景，选主题整套套用）、自定义主色、背景支持图片（PNG/JPG/WEBP/GIF 动图）、视频（mp4 / webm，带静音 / 音量 / 暂停）与 HTML 页面、四档展示方式（铺满 / 完整 / 平铺 / 居中；视频与 HTML 按实际能力置灰部分档位）、背景压暗比例；**更新**：原独立检查更新窗口并进来，自动检查开关与间隔、立即检查、发布说明、下载/校验/安装、跳过版本；**常规**：开机自启、关闭窗口行为（收托盘 / 直接退出 / 每次询问）、首次收托盘提示、托盘 CPU/内存显示 | 配色在 `webui\assets\app.css` 里是一组 CSS 变量，五套主题与自定义主色由 `app.js` 写进 `:root`；背景图由 `app.py` 按窗口尺寸裁成 `_bg.jpg`（视频走后端流，HTML 直接读页面），页面铺底、卡片半透明 + `backdrop-filter`；主题包在 `assets\themes\`（见 8.12–8.15、8.17、8.21） |
 
 系统托盘（右键图标）：显示主窗口 / 隐藏到托盘 / **显示 CPU/内存占用**（图标数值 + 底部内存条）/
 开机自启开关 / 内存清理 / **小组件**（v3.9，见 8.20）/ 退出程序。关闭主窗口的行为由「设置 › 常规」决定，
@@ -183,8 +183,7 @@ WildCodeToolbox.exe --app steam_accel :: 打包后的 exe 同样支持
 
 1. **系统关键进程保护**：`system`、`smss.exe`、`csrss.exe`、`winlogon.exe`、`services.exe`、
    `lsass.exe`、`svchost.exe`、`dwm.exe` 等以及 PID 0/4 一律禁止结束，界面会直接拒绝并提示。
-2. **垃圾清理只删文件、不删目录结构**，且只覆盖系统与软件临时目录，绝不涉及文档/图片/下载等个人资料；
-   被占用的文件自动跳过并计入「跳过」明细，不会强删。
+2. **垃圾清理**：临时目录只删文件、不删目录结构，不碰文档/图片/下载等个人资料，被占用的文件自动跳过并计入「跳过」明细；**回收站**单独列一项，清空前确认框会单独警告「永久删除、无法恢复」，走系统 `SHEmptyRecycleBinW` 而不是直接删 `$Recycle.Bin`。
 3. **粉碎不可逆**：界面以红色文字警示，执行前需二次确认，并在执行后输出成功/失败/释放空间明细。
 4. **启动项禁用可逆**：注册表项被移入 `HKCU/HKLM\SOFTWARE\WinToolbox\DisabledStartup` 备份键，
    启动文件夹项移入 `%LOCALAPPDATA%\WinToolbox\DisabledStartup\`，随时可一键还原。
@@ -214,7 +213,7 @@ WildCodeToolbox/（源码目录与仓库早期叫 WinToolbox，文件名沿用�
 ├─ selftest.py                  # 命令行自检（10 项功能验证，不弹窗）
 ├─ WinToolbox.spec              # PyInstaller 配置（可用 spec 替代命令行打包）
 ├─ README.md                    # 本文件
-├─ assets/                      # app.ico、app_256.png、icons/nav_*.png、themes/{clay,deep,graphite,pine}/bg.jpg（主题包背景）、installer/
+├─ assets/                      # app.ico、app_256.png、icons/nav_*.png、themes/{rock,sea,pine,sand,paper}/bg.jpg（主题包背景）、installer/
 ├─ plugins/                     # 组件插件（每个目录一个组件，见 8.2）
 │  ├─ space_watch/              # manifest.json + component.py + ui.py（低空间预警）
 │  ├─ shelf/                    # 项目便签（同样三件套）
@@ -252,7 +251,7 @@ WildCodeToolbox/（源码目录与仓库早期叫 WinToolbox，文件名沿用�
 │  ├─ app.py                    # pywebview 窗口 + 本机 HTTP 服务 + RPC 派发 + 托盘 + 背景（裁图 / 视频流）+ 文件站路由 + solo 单组件模式
 │  ├─ index.html                # 单页骨架：标题栏 / 导航 / 内容区 / 状态栏
 │  ├─ assets/
-│  │  ├─ app.css                # 玻璃质感样式与 CSS 变量（四套主题）
+│  │  ├─ app.css                # 玻璃质感样式与 CSS 变量（五套主题）
 │  │  ├─ app.js                 # 导航、RPC 封装、主题应用、组件中心卡片、标题栏按钮
 │  │  ├─ widget-detail.js       # 组件详情页（WebView2：加速器 / 便签 / 粉碎 / 文件站 / 文件夹）
 │  │  ├─ folder-view.js         # 文件夹组件三栏界面（见 8.19）
@@ -282,7 +281,7 @@ WildCodeToolbox/（源码目录与仓库早期叫 WinToolbox，文件名沿用�
 │  ├─ make_assets.py            # 生成 .ico 与导航图标
 │  ├─ make_theme_backgrounds.py # 生成四套主题包背景插画（见 8.17）
 │  ├─ regress_theme_pack.py     # 主题包整套套用回归（见 8.17）
-│  ├─ version_info.txt          # exe 版本资源（当前 3.8.0.0，无 BOM）
+│  ├─ version_info.txt          # exe 版本资源（当前 3.10.0.0，无 BOM）
 │  ├─ installer/                # WildCodeToolbox.iss（Inno Setup 脚本）+ ChineseSimplified.isl（官方中文语言包）
 │  └─ verify/                   # 冒烟脚本与性能探头（smoke_*、probe_*、e2e_*，见 7. 与 8.3）
 ├─ dist/WildCodeToolbox.exe          # 便携版（单文件，直接跑）
@@ -875,7 +874,7 @@ HKCU\Software\Classes\Directory\shell\WinToolboxShred    → 文件夹
   └ ACCENT / LIGHT / DARK / SOFT  主色及其深浅档
 ```
 
-四套预设：深海（默认，冷蓝）、石墨（中性灰）、松林（灰绿）、陶土（暖棕）。自定义主色只填一个
+五套预设：岩灰（默认，中性灰）、暮海（冷蓝）、松风（灰绿）、砂野（暖棕）、墨笺（米灰）。自定义主色只填一个
 `accent`，深浅档、按钮按下色、悬停描边都由它混出来，所以换主色不会出现「按钮还是旧蓝」的割裂。
 
 主题在模块导入时读 `config.json` 的 `app` 段并写进 `C`，控件都在那之后创建；运行中改主题要重启才
@@ -1582,6 +1581,33 @@ Inno 升级只按新清单覆盖，不会主动删掉改名前留下的旧文件
 | `dist\WildCodeToolbox\WildCodeToolbox.exe`（目录版） | 8866704 | `25148a7beda6c0b4c2a9f8c2c0ab510f00da3d14003ad23a4284b08ee349d9f7` |
 
 三个都盖了 `CN=WildCode` 签名，`FileVersion` 3.9.0.0。发布地址：<https://github.com/KBrown102/wildcode-toolbox/releases/tag/v3.9.0.0>。
+
+## 8.21 主题配色与背景对齐壁纸（v3.10）
+
+- 主题包由旧四套换成 WildCode 壁纸的五套：`rock` 岩灰、`sea` 暮海、`pine` 松风、`sand` 砂野、`paper` 墨笺；背景图直接取壁纸 `src/renderer/themes/assets/*.jpg`，落到 `assets/themes/<id>/bg.jpg`，旧 `deep` / `graphite` / `clay` 目录移除。
+- 配色与层次对齐壁纸：补充 `panel` 面板底色，侧栏 / 标题栏 / 状态栏用面板色半透明叠加；正文改成中性灰 `#ecedef` 与 62% / 38% 二级三级文字；卡片与面板改成 3.2% / 3% 白底 + 5% 细边 + 顶部 1px 内高光；导航选中态、卡片描边、开关等强调色统一由 `--accent-rgb` 派生；主区加一层 base 36%→24% 的纵向压底，亮色背景上字仍能读清。
+- 旧配置兼容：`deep → sea`、`graphite → rock`、`clay → sand`，`pine` 保留；`theme` / `themePack` / `theme://` 背景在 bootstrap、设置读取、主题套用与 Tk 插件配色里都先规整再查表，旧配置打开后自动落到对应新主题，不丢选择。
+- 设置页外观区改成壁纸同款排版：外观面板通栏，五张主题卡直接用各自 `bg.jpg` 作封面（`/theme/<id>/bg.jpg`），左下角标主题名，选中描边 + 右上角圆点；强调色行改成色块 + 跟随/自定义提示；更新与常规降到下方两栏，窄窗（≤1040）自动改单列。
+- 层次再压轻：卡片底 5%→3.2%、面板 4%→3%、指标卡 2.2%，边框降到 5% / 7.5%，输入框底 40%→30%，嵌套日志块从黑色半透明改成 2.2% 白；侧栏 / 标题栏 / 状态栏面板占比降到 64% / 58%，主区压底 46–34%→36–24%，背景图透出更多。
+- 列表表头与选中行跟随主题：`.table thead th` 由固定深灰 `rgba(20, 23, 26, .86)` 改为 `color-mix(in srgb, var(--panel) 70%, transparent)` + 12px 模糊 + 1px 底部分隔线（比原来更轻、透出背景），`.table tbody tr.on` 由固定松风绿改为 `color-mix(in srgb, var(--accent) 16%, transparent)`；进程 / 内存 / 应用卸载 / 启动项等共用表格的列表页同步生效，五套主题实测表头底色随 `--panel` 变化。
+- 验证：`tools/regress_theme_pack.py` 覆盖五套清单、`pine` / `paper` 套用、旧 `clay → sand` 兼容与非法包拒绝；源码客户端 1168×720 逐套点击截图、960×640 复测无横向溢出、无 console 报错；旧配置（视频背景 + `themePack=clay`）重启后正确显示为 `sand` 且视频背景保留。
+
+## 8.22 垃圾清理支持回收站（v3.10）
+
+- 垃圾清理列表新增「回收站」分组（排在第一位），`modules\disk_cleaner.py` 通过 `SHQueryRecycleBinW` 查项目数与占用大小，清空走 `SHEmptyRecycleBinW`（不弹系统确认、不显示系统进度窗、无音效），不直接遍历删除 `$Recycle.Bin`，避免留下 `$I/$R` 残元数据。
+- 回收站是个人数据且清空后无法恢复，**默认不勾选**；用户在列表里手动勾选后，确认框标题改为「确认清理（含回收站）」、按钮改为「清空并清理」，正文单独增加第 4 条永久删除警告；扫描日志也会提示回收站默认未勾选。
+- `disk_targets` / `ScanJob` / `CleanJob` 都带 `kind` 字段（`recycle_bin` / `dir`），`open_path("回收站")` 改走 `explorer.exe shell:RecycleBinFolder` 打开回收站。
+- 验证：造一个 9 KB 测试文件送进回收站 → 扫描显示 1 项 8.8 KB 且默认未勾选 → 手动勾选只有回收站 → 确认框出现回收站警告 → 清空完成后统计归零，全程 console 无报错；测试前后回收站为空，未触碰其他真实回收站内容。
+
+### v3.10.0.0 发版记录
+
+| 产物 | 字节 | sha256 |
+| --- | --- | --- |
+| `dist\WildCodeToolbox-Setup-3.10.0.0.exe`（安装包） | 30767752 | `2e8b4be63c9c0f9e1cfd326fcbc445d44c90d7bcff0979f1fa871f90b0a119bd` |
+| `dist\WildCodeToolbox.exe`（便携版） | 41573632 | `b4b0c9428cb2a6d8487ac03fff00990a08f1f37aa344afb6f9096f35491d3c75` |
+| `dist\WildCodeToolbox\WildCodeToolbox.exe`（目录版） | 8871184 | `c347bac4b6d9fc66042000f149a14354cd1e3ae70234442e527b86ebbab3523d` |
+
+三个都盖了 `CN=WildCode` 签名，`FileVersion` 3.10.0.0。目录版实测启动后 `bootstrap` 返回 `v3.10 / 3.10.0.0`，`disk_targets` 首项为「回收站」`recycle_bin`，五张主题背景 `/theme/<id>/bg.jpg` 全部 200；1168×720 垃圾清理页加载无 console 报错。发布地址：<https://github.com/KBrown102/wildcode-toolbox/releases/tag/v3.10.0.0>。
 
 ## 9. 常见问题
 

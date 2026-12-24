@@ -45,7 +45,7 @@ class DummyApp(object):
 
 try:
     # ---------------------------------------------------------------- 调色板
-    palette = theme.build_palette("deep")
+    palette = theme.build_palette("rock")
     check("调色板字段齐全", all(key in palette for key in
                                 ("BG", "CARD", "CARD_ALT", "BORDER", "ACCENT", "TEXT")),
           str(sorted(palette))[:120])
@@ -53,8 +53,8 @@ try:
           > theme.rgb_plain(palette["CARD"])[2] + 4,
           "%s vs %s" % (palette["CARD"], palette["CARD_ALT"]))
     pine = theme.build_palette("pine")
-    check("松林主题是另一套底色", pine["BG"] != palette["BG"], pine["BG"])
-    custom = theme.build_palette("deep", "#c05a5a")
+    check("松风主题是另一套底色", pine["BG"] != palette["BG"], pine["BG"])
+    custom = theme.build_palette("rock", "#c05a5a")
     check("自定义主色生效", custom["ACCENT"] == "#c05a5a", custom["ACCENT"])
     check("自定义主色带出深浅档",
           custom["ACCENT_DARK"] != custom["ACCENT"] and custom["ACCENT_LIGHT"] != custom["ACCENT"],
