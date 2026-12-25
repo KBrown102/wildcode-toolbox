@@ -385,14 +385,32 @@ img{display:block;max-width:100%}
 
 /* 页脚 */
 footer{position:relative;z-index:2;border-top:1px solid var(--line-soft);padding:46px 0 36px;margin-top:30px}
-.foot{display:flex;align-items:flex-start;justify-content:space-between;gap:30px;flex-wrap:wrap}
+.foot{display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap}
 .foot-brand{display:flex;gap:12px;align-items:center}
 .foot-brand img{width:36px;height:36px;border-radius:8px;background:#EAF1FB}
 .foot-brand b{font-family:var(--font-disp);font-size:15px;display:block}
 .foot-brand small{font-size:11.5px;color:var(--faint)}
-.foot-links{display:flex;gap:8px 22px;flex-wrap:wrap;font-size:13px;color:var(--dim)}
+.foot-links{display:flex;gap:8px 22px;flex-wrap:wrap;font-size:13px;color:var(--dim);justify-content:flex-end}
 .foot-links a:hover{color:var(--blue-hi)}
-.foot-bottom{width:100%;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;font-size:11.5px;color:var(--faint);padding-top:22px;border-top:1px solid var(--line-soft);margin-top:24px}
+.foot-series{margin-top:26px;padding-top:22px;border-top:1px solid var(--line-soft)}
+.series-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.series-head>span{font-family:var(--font-disp);font-size:11px;font-weight:700;letter-spacing:.18em;color:var(--faint)}
+.series-head a{font-size:12px;color:var(--dim);transition:color .2s}
+.series-head a:hover{color:var(--blue-hi)}
+.series-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:10px}
+.series-card{display:flex;align-items:center;gap:11px;min-width:0;padding:12px 13px;border-radius:13px;border:1px solid var(--line);background:rgba(214,228,246,.028);transition:border-color .2s,background .2s,transform .2s}
+.series-card:hover{border-color:rgba(157,187,240,.3);background:rgba(111,147,205,.09);transform:translateY(-1px)}
+.series-card img{width:32px;height:32px;border-radius:9px;flex:none;object-fit:cover;background:#EAF1FB}
+.series-card .series-text{min-width:0;display:flex;flex-direction:column;gap:2px}
+.series-card b{font-size:12.5px;font-weight:600;color:var(--ink);display:flex;align-items:center;gap:6px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.series-card small{font-size:11px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.series-card.current{border-color:rgba(157,187,240,.36);background:rgba(111,147,205,.11)}
+.series-card em{font-style:normal;font-family:var(--font-body);font-size:9.5px;font-weight:500;color:var(--blue-hi);border:1px solid rgba(157,187,240,.3);border-radius:999px;padding:0 5px;line-height:1.5;flex:none}
+.series-card.more{border-style:dashed;color:var(--dim)}
+.series-card.more:hover{border-color:rgba(157,187,240,.3)}
+.series-more-ico{width:32px;height:32px;border-radius:9px;border:1px dashed var(--line);display:grid;place-items:center;font-family:var(--font-disp);font-size:16px;color:var(--dim);flex:none}
+.series-card.more b{color:var(--dim);font-weight:500}
+.foot-bottom{width:100%;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;font-size:11.5px;color:var(--faint);padding-top:22px;border-top:1px solid var(--line-soft);margin-top:22px}
 
 /* 入场动画：默认可见 */
 .reveal.in{animation:riseIn .7s ease both}
@@ -992,13 +1010,38 @@ footer{position:relative;z-index:2;border-top:1px solid var(--line-soft);padding
         <a href="https://github.com/KBrown102/wildcode-toolbox" target="_blank" rel="noopener">GitHub 仓库</a>
         <a href="https://github.com/KBrown102/wildcode-toolbox/releases" target="_blank" rel="noopener">更新日志</a>
         <a href="https://github.com/KBrown102/wildcode-toolbox/issues" target="_blank" rel="noopener">问题反馈</a>
-        <a href="https://wallpaper.wildcode.cn" target="_blank" rel="noopener">同系列：WildCode Wallpaper</a>
-        <a href="https://organizer.wildcode.cn" target="_blank" rel="noopener">同系列：WildCode 桌面整理</a>
+        <a href="https://wildcode.cn" target="_blank" rel="noopener">wildcode.cn</a>
       </div>
-      <div class="foot-bottom">
-        <span>© 2026 WildCode 野码 · WildCode 工具箱 v3.10.0.0</span>
-        <span>本页为产品介绍，界面演示仅供参考，实际以客户端为准</span>
+    </div>
+
+    <div class="foot-series">
+      <div class="series-head">
+        <span>WILDCODE 同系列</span>
+        <a href="https://wildcode.cn" target="_blank" rel="noopener">全部作品与更新 →</a>
       </div>
+      <div class="series-grid">
+        <a class="series-card" href="https://wallpaper.wildcode.cn" target="_blank" rel="noopener">
+          <img src="https://wildcode-img.oss-cn-chengdu.aliyuncs.com/wallpaper/icon-wallpaper.png" alt="">
+          <span class="series-text"><b>WildCode Wallpaper</b><small>桌面壁纸与主题工具</small></span>
+        </a>
+        <a class="series-card" href="https://organizer.wildcode.cn" target="_blank" rel="noopener">
+          <img src="https://wildcode-img.oss-cn-chengdu.aliyuncs.com/organizer/icon-organizer.png" alt="">
+          <span class="series-text"><b>WildCode 桌面整理</b><small>把桌面图标收进半透明分区</small></span>
+        </a>
+        <a class="series-card current" href="https://toolbox.wildcode.cn" aria-current="page">
+          <img src="https://wildcode-img.oss-cn-chengdu.aliyuncs.com/toolbox/icon-toolbox.png" alt="">
+          <span class="series-text"><b>WildCode 工具箱 <em>当前页</em></b><small>桌面小工具集合</small></span>
+        </a>
+        <a class="series-card more" href="https://wildcode.cn" target="_blank" rel="noopener">
+          <span class="series-more-ico" aria-hidden="true">+</span>
+          <span class="series-text"><b>更多 WildCode 作品</b><small>都收在 wildcode.cn</small></span>
+        </a>
+      </div>
+    </div>
+
+    <div class="foot-bottom">
+      <span>© 2026 WildCode 野码 · WildCode 工具箱 v3.10.0.0</span>
+      <span>本页为产品介绍，界面演示仅供参考，实际以客户端为准</span>
     </div>
   </div>
 </footer>
