@@ -15,7 +15,7 @@
 
 > **改名说明（v3.5.0.0）**：本版由「WildCode 系统优化工具」更名为「WildCode 工具箱」（英文 WildCode Toolbox）。功能早已超出系统优化范围，图标也是工具箱造型，名称与图形对齐；仓库同步更名为 `KBrown102/wildcode-toolbox`。下文早期段落里的 `WinToolbox.exe`、`%APPDATA%\WinToolbox`、旧产品名属于历史记录，保留未改；当前版本可执行文件名为 `WildCodeToolbox.exe`，数据目录 `%APPDATA%\WildCodeToolbox`。
 
-> **当前版本 v3.10.0.0**：五套主题与壁纸对齐、列表表头跟随主题、垃圾清理支持回收站（见 8.21、8.22）。
+> **当前版本 v3.11.0.0**：文件站手机端统一查看壳、图片/视频左右滑动切换、TXT 章节自动续读、章节文件夹一键转 EPUB 电子书（见 8.23）。
 > - v2.0：深色**玻璃拟态（毛玻璃 + 圆角卡片）**界面、导航与程序图标全面接入真实 .ico 图标、
 >   列表项支持**右键菜单**、进程/应用列表显示**真实程序图标**、**PyInstaller 单文件 exe**；
 > - v2.1：新增**右下角系统托盘**（CPU/内存占用显示、内存清理、开机自启、退出）、**无边框窗口**
@@ -54,6 +54,8 @@
 > - v3.7：文件站组件——把「局域网同步」「文件站」合成一个组件：整机浏览 + 手机分片上传 + 共享文件夹 + Cloudflare Tunnel 外网入口。见 8.18。
 > - v3.8：文件夹组件（多标签翻目录 + 原地预览，只读 + 新建文件夹，`--app folder` 可独立开窗）；修 Win11 影子窗导致最小化 / 最大化 / 关闭失灵；单例唤起带回执。见 8.19。
 > - v3.9：第 8 个组件**文件搜索**（类 Everything 的本机索引 + 实时监听 + 通配符 / 扩展名 / 路径 / 范围筛选，`--app file_search` 可独立开窗）；托盘右键菜单新增**「小组件」**分组（常驻组件开/关与打开配置，文件夹 / 文件搜索直接开独立窗）；组件中心挪到导航第一位、仍是默认首页；界面按官网预览页改成一维贴边布局（52 px 标题栏 / 196 px 侧栏 / 30 px 状态栏、两列等宽组件卡、标题栏显示完整版本号）；文件搜索默认只索引系统盘并加 300 万条上限，缓存不再运行期高频整写、保存和加载不再复制整份路径缓冲。见 8.20。
+- v3.10：主题包换成壁纸同款五套（岩灰 / 暮海 / 松风 / 砂野 / 墨笺），设置页外观改成通栏主题卡，卡片、面板、表头底色改轻并跟随主题；垃圾清理新增「回收站」分组，默认不勾选、清空走系统接口（见 8.21、8.22）。
+- v3.11：文件站手机端给所有可预览文件套上固定顶栏的查看壳（返回 / 文件名 / 下载），图片和视频支持左右滑动切换同类文件，TXT 章节滚到底自动接下一章；章节文件夹顶部新增电子书卡片，可「开始阅读」或「转成电子书」下载 EPUB。见 8.23。
 
 - 除「检查更新」和组件里需要显式开启的联网功能（GitHub / Steam 加速、文件站及其外网隧道、便签 AI 汇总）外，
   其余功能都是本机离线实现，不上传数据；
@@ -153,7 +155,7 @@ WildCodeToolbox.exe --app steam_accel :: 打包后的 exe 同样支持
 | GitHub 加速（`github_accel`） | 公共 DoH 解析 GitHub 域名真实 IP，测速后写 hosts；直连 IP / 分片转发 / 证书模式三选一，带线路自愈与 FastGithub 接管 | `--app github_accel`（`启动_GitHub加速.bat`） | 8.1 |
 | Steam 商城加速（`steam_accel`） | 同原理加速 Steam 商城 / 社区 / CDN | `--app steam_accel`（`启动_Steam商城加速.bat`） | 8.1 |
 | 文件粉碎（`shredder`） | 资源管理器右键「用 WildCode 粉碎」：占用检查、解除占用、1–7 轮随机覆写后删除；粉碎窗支持拖拽批量 | `--app shredder` 或 `--shred <路径>` | 8.9 |
-| 文件站（`file_station`） | 一个本地服务（默认端口 8898）同时提供整机文件浏览和手机上传；共享文件夹可设只读 / 可上传；访问码登录；外网入口走 Cloudflare Tunnel | 无独立窗，在主工具箱组件中心启停服务 | [plugins/file_station/CONFIG.md](plugins/file_station/CONFIG.md)、8.18 |
+| 文件站（`file_station`） | 一个本地服务（默认端口 8898）同时提供整机文件浏览和手机上传；共享文件夹可设只读 / 可上传；访问码登录；外网入口走 Cloudflare Tunnel；手机端壳内查看图片 / 视频 / 音频 / PDF / TXT，图片和视频可左右滑动切换，章节 TXT 自动续章并支持把章节文件夹转成 EPUB | 无独立窗，在主工具箱组件中心启停服务 | [plugins/file_station/CONFIG.md](plugins/file_station/CONFIG.md)、8.18、8.23 |
 | 文件夹（`folder`） | 本机目录浏览：左栏盘符 / 常用位置 / 书签，中间多标签列表 + 筛选排序，右栏原地预览（图片、文本、PDF、音视频、压缩包列表、exe 图标）；只读 + 新建文件夹 + 复制路径 | `--app folder`（WebView2 独立窗，标题带 WildCode 品牌位） | [plugins/folder/README.md](plugins/folder/README.md)、8.19 |
 | 文件搜索（`file_search`） | 类 Everything 的本机文件名 / 路径搜索：固定磁盘建索引缓存 + 实时监听增删改名；支持多词 AND、通配符 `*` `?`、`ext:`、`path:`、范围按盘筛、文件 / 文件夹分段、排序、显示隐藏；右键打开 / 在资源管理器中显示 / 复制路径；设置抽屉选盘、排除目录、看索引状态、重建索引 | `--app file_search`（WebView2 独立窗，标题带 WildCode 品牌位） | [plugins/file_search/README.md](plugins/file_search/README.md)、8.20 |
 
@@ -1608,6 +1610,26 @@ Inno 升级只按新清单覆盖，不会主动删掉改名前留下的旧文件
 | `dist\WildCodeToolbox\WildCodeToolbox.exe`（目录版） | 8871184 | `c347bac4b6d9fc66042000f149a14354cd1e3ae70234442e527b86ebbab3523d` |
 
 三个都盖了 `CN=WildCode` 签名，`FileVersion` 3.10.0.0。目录版实测启动后 `bootstrap` 返回 `v3.10 / 3.10.0.0`，`disk_targets` 首项为「回收站」`recycle_bin`，五张主题背景 `/theme/<id>/bg.jpg` 全部 200；1168×720 垃圾清理页加载无 console 报错。发布地址：<https://github.com/KBrown102/wildcode-toolbox/releases/tag/v3.10.0.0>。
+
+## 8.23 文件站手机端：查看壳、滑动切换与电子书（v3.11）
+
+- **壳内查看**：手机端把原来的新页面 / 系统预览改成固定高度 `100dvh` 的查看壳：顶栏固定「← 返回 / 文件名 / 下载」，内容区在壳内滚动；图片、视频、音频、PDF（壳内 iframe）、TXT 都留在壳里，zip / docx 等浏览器不能直接预览的类型显示不支持卡片，带「下载文件」和「返回文件夹」。返回始终回到进入前的文件列表位置。
+- **图片 / 视频滑动切换**：进入查看器时列出同目录同类型媒体（按文件名数字自然排序），左右两侧半透明圆形按钮和触摸左右滑动都能切换（滑动阈值 56px，横向为主且 950ms 内），底部显示 `1 / 3 · 大小 · 时间 · 左右滑动切换`；视频底部 78px 原生控制区不参与翻页，避免拖进度条误触；切走前会暂停当前视频。失败页同样带下载和返回。
+- **TXT 自动续章**：对 `.txt` 同时请求 `/api/text` 与 `/api/book`。所在文件夹第一层有至少 2 个章节 TXT 时进入章节模式：工具栏显示 `第 X / N 章` 和「上一章 / 下一章」，滚动到距底部 140px 自动追加下一章，底部提示「本章完 · 继续向下看会自动接『…』」/「正在接下一章…」/「已到全书最后一章」。阅读正文用衬线字体、默认自动换行，去掉正文首行与章节标题重复的一行。非章节 TXT 仍是普通文本视图，保留等宽字体与换行开关。
+- **章节排序**：`plugins/file_station/fstation/ebook.py` 的 `scan_chapters` 扫描第一层 `.txt`，排除 `readme.txt`、`说明.txt`、隐藏文件和符号链接；`chapter_sort_key` 按「楔子 / 序 / 前言 → 第 N 章（含中文数字）→ 普通文件 → 番外 / 后记」排序。`/api/list` 对章节文件夹返回同样的阅读顺序，并把 `book: {title, count, first_path, first_name}` 带回前端，前端在按名称排序时直接保留服务端顺序。
+- **文件夹转 EPUB**：章节文件夹顶部显示「书名 · N 章」卡片，两个按钮：「开始阅读」直达排序后的第一章，「转成电子书」下载 `/api/ebook` 生成的标准 EPUB（`application/epub+zip`，含 EPUB3 nav 与 NCX 目录、`mimetype` 作为首个未压缩条目、正文 XML 转义与 UTF-8 / GB18030 / UTF-16 自动解码）。中文文件名用 `filename*` 下发，手机下载名如 `神雕侠侣.epub`。限制最多 1000 章、总计 64 MB、单章读取上限 8 MB。
+- **接口**：`GET /api/book?folder=<id>&path=<txt或文件夹路径>` 返回章节列表与当前章索引；`GET /api/ebook?folder=<id>&path=<文件夹路径>` 生成并下载电子书；`/api/list` 响应增加 `book` 字段。
+- **验证**：后端 `_tmp/test_fstation_book.py` 覆盖章节排序（楔子→第一章→第二章→第十章→第二十章→后记）、中文数字解析、`/api/list` 阅读顺序与 `book` 元数据、EPUB 解压 / XML 合法性 / `mimetype` 未压缩且第一项 / 转义 / 排除 readme / 空目录 400 / 路径穿越 400；手机视口 Playwright（390×844 触屏）覆盖电子书卡片、EPUB 下载名与 6 章目录、自动追加第二章、上 / 下一章、返回列表、图片左滑 / 右滑、视频底部控制区不误触、视频上半区左滑切换、PDF 壳内 iframe、zip 不支持卡片、普通 TXT 无章节按钮、1180 宽桌面阅读器，全部通过且 console 无报错。人工看截图后修了三处：章节文件夹按阅读顺序展示、章节正文换行并去重标题、视频左右箭头移到顶部角落避开原生控制条。
+
+### v3.11.0.0 发版记录
+
+| 产物 | 字节 | sha256 |
+| --- | --- | --- |
+| `dist\WildCodeToolbox-Setup-3.11.0.0.exe`（安装包） | 30767832 | `412095902ce2ac286c94f46438ff4fb41d4300894ab2078f4cbcf840b1119fb3` |
+| `dist\WildCodeToolbox.exe`（便携版） | 41584688 | `7d3f2033a7f6f55a18122765bb8504c9906979b5d70851afb3eb83ebeceb8d61` |
+| `dist\WildCodeToolbox\WildCodeToolbox.exe`（目录版） | 8871184 | `9215f9c8838eff41e71cfb5eba05ba62983d4d9d4673701663b32e80e622dab2` |
+
+三个都盖了 `CN=WildCode` 签名，`FileVersion` 3.11.0.0。目录版与安装版实测：`bootstrap` 版本 3.11.0.0，`http://127.0.0.1:8898/static/app.js` 含新的 `cleanChapterContent`，样式含视频顶部切换按钮规则；安装版覆盖安装到本机已安装目录并启动后，本机 8898 与公网入口的静态资源均返回 200 且已是新前端。发布地址：<https://github.com/KBrown102/wildcode-toolbox/releases/tag/v3.11.0.0>。
 
 ## 9. 常见问题
 

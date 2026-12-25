@@ -26,7 +26,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
-from . import __version__, transfer
+from . import __version__, ebook, transfer
 from .config import APP_NAME, Config, ConfigError, app_root
 from .netinfo import private_ipv4_addresses
 from .thumbs import has_pillow, make_thumbnail, prune_thumbs, thumb_key
@@ -839,6 +839,10 @@ class Handler(BaseHTTPRequestHandler):
             self._handle_search(query)
         elif path == "/api/text":
             self._handle_text(query)
+        elif path == "/api/book":
+            self._handle_book(query)
+        elif path == "/api/ebook":
+            self._handle_ebook(query)
         elif path == "/api/file":
             self._handle_file(query)
         elif path == "/api/thumb":
@@ -1012,6 +1016,7 @@ class Handler(BaseHTTPRequestHandler):
                 "can_mkdir": False,
                 "can_zip": False,
                 "writable": False,
+                "book": None,
             })
             return
 
@@ -1036,7 +1041,24 @@ class Handler(BaseHTTPRequestHandler):
                         entries.append(payload)
         except PermissionError:
             raise
-        entries.sort(key=lambda item: (not item["is_dir"], item["name"].casefold()))
+        book_chapters: list[dict[str, Any]] = []
+        if rel_clean:
+            try:
+                book_chapters = ebook.scan_chapters(target, rel_clean)
+            except ebook.EbookError:
+                book_chapters = []
+        if len(book_chapters) >= 2:
+            # 章节文件夹按阅读顺序展示：文件夹 → 章节 → 其他文件
+            chapter_order = {item["name"]: idx for idx, item in enumerate(book_chapters)}
+            def _book_entry_key(item: dict[str, Any]) -> tuple[Any, ...]:
+                if item["is_dir"]:
+                    return (0, item["name"].casefold(), 0)
+                if item["name"] in chapter_order:
+                    return (1, "", chapter_order[item["name"]])
+                return (2, item["name"].casefold(), 0)
+            entries.sort(key=_book_entry_key)
+        else:
+            entries.sort(key=lambda item: (not item["is_dir"], item["name"].casefold()))
 
         if virtual:
             crumbs = [{"name": ROOT_NAME, "path": ""}]
@@ -1064,6 +1086,14 @@ class Handler(BaseHTTPRequestHandler):
             upload_hint = self.state.config.match_upload_target(str(target))
         except OSError:
             upload_hint = None
+        book = None
+        if len(book_chapters) >= 2:
+            book = {
+                "title": target.name,
+                "count": len(book_chapters),
+                "first_path": book_chapters[0]["path"],
+                "first_name": book_chapters[0]["name"],
+            }
         self._json(
             {
                 "folder": {"id": folder["id"], "name": folder["name"]},
@@ -1075,6 +1105,7 @@ class Handler(BaseHTTPRequestHandler):
                 "can_mkdir": can_mkdir,
                 "can_zip": can_zip,
                 "writable": bool(folder.get("writable", False) or upload_hint),
+                "book": book,
             }
         )
 
@@ -1221,6 +1252,96 @@ class Handler(BaseHTTPRequestHandler):
                 "encoding": encoding,
             }
         )
+
+    # ---------- TXT 章节与 EPUB 电子书 ----------
+
+    def _book_locator(self, query: dict[str, list[str]]) -> tuple[dict[str, Any], str, Path] | None:
+        folder = self._folder_or_error(query)
+        if folder is None:
+            return None
+        virtual = bool(folder.get("virtual"))
+        raw_rel = self._q(query, "path").replace("\\", "/").strip("/")
+        rel = canonical_pc_rel(raw_rel) if virtual else "/".join(p for p in raw_rel.split("/") if p)
+        if not rel:
+            self._error("请先进入存放章节的文件夹", HTTPStatus.BAD_REQUEST, "bad_path")
+            return None
+        target = self._resolve_request_path(folder, rel)
+        if target is None:
+            return None
+        if not target.exists():
+            self._error("这个文件夹或文件不存在了", HTTPStatus.NOT_FOUND, "not_found")
+            return None
+        return folder, rel, target
+
+    def _handle_book(self, query: dict[str, list[str]]) -> None:
+        located = self._book_locator(query)
+        if located is None:
+            return
+        folder, rel, target = located
+        if target.is_dir():
+            abs_dir = target
+            rel_dir = rel
+            book_title = target.name
+            is_file = False
+        else:
+            abs_dir = target.parent
+            rel_dir = rel.rsplit("/", 1)[0] if "/" in rel else ""
+            book_title = abs_dir.name
+            is_file = True
+        try:
+            chapters = ebook.scan_chapters(abs_dir, rel_dir)
+        except ebook.EbookError as exc:
+            self._error(str(exc), HTTPStatus.BAD_REQUEST, "bad_book")
+            return
+        current = -1
+        if is_file:
+            for idx, item in enumerate(chapters):
+                if item["path"] == rel:
+                    current = idx
+                    break
+        self._json({
+            "title": book_title,
+            "folder_path": rel_dir,
+            "eligible": len(chapters) >= 2,
+            "count": len(chapters),
+            "current": current,
+            "chapters": ebook.chapter_meta(chapters),
+        })
+
+    def _handle_ebook(self, query: dict[str, list[str]]) -> None:
+        located = self._book_locator(query)
+        if located is None:
+            return
+        folder, rel, target = located
+        if not target.is_dir():
+            self._error("请选择一个存放 txt 章节的文件夹", HTTPStatus.BAD_REQUEST, "not_dir")
+            return
+        try:
+            chapters = ebook.scan_chapters(target, rel)
+            data = ebook.build_epub(target.name, chapters)
+        except ebook.EbookError as exc:
+            self._error(str(exc), HTTPStatus.BAD_REQUEST, "bad_book")
+            return
+        safe_name = re.sub(r'[\\/:*?"<>|\r\n]+', "_", target.name).strip(" .") or "book"
+        filename = safe_name + ".epub"
+        ascii_fallback = re.sub(r"[^A-Za-z0-9._-]+", "_", safe_name).strip("._") or "book"
+        if not any(ch.isalnum() for ch in ascii_fallback):
+            ascii_fallback = "book"
+        extra = {
+            "Content-Disposition": (
+                f"attachment; filename=\"{ascii_fallback}.epub\"; "
+                f"filename*=UTF-8''{urllib.parse.quote(filename, safe='')}"
+            ),
+            "Cache-Control": "no-store",
+            "Referrer-Policy": "no-referrer",
+        }
+        self._headers(HTTPStatus.OK, "application/epub+zip", len(data), extra)
+        if self.command == "HEAD":
+            return
+        try:
+            self.wfile.write(data)
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, ConnectionError):
+            self.close_connection = True
 
     # ---------- 整机新建文件夹 ----------
 

@@ -27,8 +27,11 @@ const state = {
   layout: store.get('fstation_layout', 'list'),
   lastList: null,
   currentEntries: [],
-  textWrap: store.get('fstation_wrap', '0') === '1',
-  viewer: { items: [], index: -1, folderId: '', filePath: '', fromPath: '', backHash: '#/', text: '' },
+  textWrap: store.get('fstation_wrap', '1') === '1',
+  viewer: {
+    kind: '', items: [], index: -1, folderId: '', filePath: '', fileName: '', fromPath: '', backHash: '#/', text: '',
+    chapters: null, chapterIndex: -1, loadedIndex: -1, focusIndex: -1, chapterLoading: false, bookTitle: '',
+  },
 };
 if (!['name', 'time', 'size', 'kind'].includes(state.sort)) state.sort = 'name';
 if (!['list', 'grid'].includes(state.layout)) state.layout = 'list';
@@ -185,6 +188,11 @@ function zipUrl(folderId, path = '') {
   const p = new URLSearchParams({ folder: folderId });
   if (path) p.set('path', path);
   return `/api/zip?${p.toString()}`;
+}
+function bookUrl(folderId, path = '') {
+  const p = new URLSearchParams({ folder: folderId });
+  if (path) p.set('path', path);
+  return `/api/ebook?${p.toString()}`;
 }
 
 function parseRoute() {
@@ -466,6 +474,21 @@ function toolbarHtml(count, loading = false) {
   </div>`;
 }
 
+function bookBannerHtml(folderId, relPath, book) {
+  if (!book || !book.count || book.count < 2 || !book.first_path) return '';
+  return `<section class="book-banner" aria-label="电子书">
+    <span class="book-mark">${icon('text')}</span>
+    <div class="book-copy">
+      <strong>${esc(book.title || '这个文件夹')} · ${book.count} 章</strong>
+      <span>按章节顺序读会自动接下一章，也可以直接转成 EPUB 电子书。</span>
+    </div>
+    <div class="book-actions">
+      <a class="ghost-btn book-btn-ghost" href="${viewHash(folderId, book.first_path, relPath)}">开始阅读</a>
+      <a class="primary-btn book-btn-main" href="${esc(bookUrl(folderId, relPath))}" download>转成电子书</a>
+    </div>
+  </section>`;
+}
+
 function browseShellHtml({ folderId, folderName, relPath, data, loading }) {
   const parts = String(relPath || '').split('/').filter(Boolean);
   const parent = parts.slice(0, -1).join('/');
@@ -492,6 +515,7 @@ function browseShellHtml({ folderId, folderName, relPath, data, loading }) {
     <button class="icon-btn" id="browse-refresh" type="button" aria-label="刷新" title="刷新">${icon('refresh')}</button>
   </header>
   <nav class="crumbs" id="crumbs" aria-label="路径">${crumbsHtml(folderId, crumbs)}</nav>
+  ${data ? bookBannerHtml(folderId, data.path, data.book) : ''}
   ${toolbarHtml(data ? data.entries.length : 0, loading)}
   <div class="file-area" id="file-area">${loading ? skeletonRows(6) : ''}</div>`;
 }
@@ -502,6 +526,7 @@ function bindBrowseStatic(folderId, relPath) {
 }
 
 function sortEntries(entries, mode) {
+  if (mode === 'name' && state.lastList && state.lastList.book) return [...entries];
   const order = { folder: 0, image: 1, video: 2, audio: 3, pdf: 4, text: 5, doc: 6, archive: 7, other: 8 };
   const byName = (a, b) => a.name.localeCompare(b.name, 'zh-CN', { numeric: true, sensitivity: 'base' });
   return [...entries].sort((a, b) => {
@@ -846,20 +871,26 @@ function renderSearchRoute(queryParams) {
 function viewerHtml({ folderId, filePath, fileName, kind, from, backHash, light }) {
   const download = fileUrl(folderId, filePath, true);
   const raw = fileUrl(folderId, filePath, false);
+  const back = `<a class="icon-btn viewer-back" href="${backHash}" aria-label="返回文件夹" title="返回文件夹">${icon('arrow-left')}<span>返回</span></a>`;
+  const dlBtn = `<a class="icon-btn viewer-download" href="${esc(download)}" download="${esc(fileName)}" aria-label="下载" title="下载">${icon('download')}</a>`;
+  const mediaNav = `<button class="nav-btn prev" id="media-prev" type="button" aria-label="上一个" hidden>${icon('arrow-left')}</button>
+        <button class="nav-btn next" id="media-next" type="button" aria-label="下一个" hidden>${icon('chevron-right')}</button>`;
   let body = '';
   if (kind === 'image') {
     body = `<div class="viewer-body">
-      <div class="viewer-stage image-stage" id="image-stage">
-        <img id="viewer-img" src="${esc(thumbUrl(folderId, filePath, 'view'))}" alt="${esc(fileName)}">
-        <button class="nav-btn prev" id="img-prev" type="button" aria-label="上一张" hidden>${icon('arrow-left')}</button>
-        <button class="nav-btn next" id="img-next" type="button" aria-label="下一张" hidden>${icon('chevron-right')}</button>
+      <div class="viewer-stage media-stage image-stage" id="media-stage">
+        <img id="viewer-img" src="${esc(thumbUrl(folderId, filePath, 'view'))}" alt="${esc(fileName)}" decoding="async" draggable="false">
+        ${mediaNav}
       </div>
       <div class="viewer-foot" id="viewer-foot"></div>
     </div>`;
   } else if (kind === 'video') {
     body = `<div class="viewer-body">
-      <div class="viewer-stage video-stage"><video id="viewer-video" controls playsinline preload="metadata" src="${raw}"></video></div>
-      <div class="viewer-foot"><span>${esc(typeLabel(fileName))} 视频</span><a class="foot-link" href="${esc(download)}" download="${esc(fileName)}">下载视频</a></div>
+      <div class="viewer-stage media-stage video-stage" id="media-stage">
+        <video id="viewer-video" controls playsinline webkit-playsinline x5-playsinline preload="metadata" src="${raw}"></video>
+        ${mediaNav}
+      </div>
+      <div class="viewer-foot" id="viewer-foot"></div>
     </div>`;
   } else if (kind === 'audio') {
     body = `<div class="viewer-body">
@@ -870,45 +901,54 @@ function viewerHtml({ folderId, filePath, fileName, kind, from, backHash, light 
           <audio id="viewer-audio" controls preload="metadata" src="${raw}"></audio>
         </div>
       </div>
-      <div class="viewer-foot"><span>${esc(typeLabel(fileName))} 音频</span><a class="foot-link" href="${esc(download)}" download="${esc(fileName)}">下载音频</a></div>
+      <div class="viewer-foot" id="viewer-foot"><span>${esc(typeLabel(fileName))} 音频</span><span>下载请点右上角</span></div>
     </div>`;
   } else if (kind === 'pdf') {
     body = `<div class="viewer-body">
-      <div class="viewer-stage pdf-stage"><iframe class="pdf-frame" src="${raw}" title="${esc(fileName)}"></iframe></div>
-      <div class="viewer-foot"><a class="foot-link" href="${raw}" target="_blank" rel="noopener">在新页面打开</a><span>如果显示不出来，下载后查看</span></div>
+      <div class="viewer-stage pdf-stage"><iframe class="pdf-frame" src="${raw}#view=FitH" title="${esc(fileName)}"></iframe></div>
+      <div class="viewer-foot"><span>PDF 文档</span><span>显示不出来时，点右上角下载查看</span></div>
     </div>`;
   } else if (kind === 'text') {
     body = `<div class="viewer-body">
       <div class="viewer-stage text-stage">
         <div class="text-card" id="text-card">
           <div class="text-tools">
-            <button class="tool-btn${state.textWrap ? ' active' : ''}" id="btn-wrap" type="button">自动换行</button>
-            <button class="tool-btn" id="btn-copy" type="button">${icon('copy', 'ic-sm')}复制全文</button>
+            <div class="text-tools-main">
+              <span class="chapter-progress" id="chapter-progress" hidden></span>
+              <button class="tool-btn chapter-btn" id="btn-prev-chapter" type="button" hidden>上一章</button>
+              <button class="tool-btn chapter-btn" id="btn-next-chapter" type="button" hidden>下一章</button>
+            </div>
+            <div class="text-tools-side">
+              <button class="tool-btn${state.textWrap ? ' active' : ''}" id="btn-wrap" type="button">自动换行</button>
+              <button class="tool-btn" id="btn-copy" type="button">${icon('copy', 'ic-sm')}<span>复制</span></button>
+            </div>
           </div>
-          <pre class="text-view${state.textWrap ? ' wrap' : ''}" id="text-view">正在读取…</pre>
+          <div class="text-view${state.textWrap ? ' wrap' : ''}" id="text-view" tabindex="0"><div class="text-placeholder">正在读取…</div></div>
           <div class="text-note" id="text-note"></div>
         </div>
       </div>
-      <div class="viewer-foot"><span>${esc(typeLabel(fileName))} 文本</span><a class="foot-link" href="${esc(download)}" download="${esc(fileName)}">下载原文件</a></div>
     </div>`;
   } else {
-    body = `<div class="viewer-body">
+    body = `<div class="viewer-body viewer-scroll">
       <div class="viewer-stage">
         <div class="unsupported-card">
           <div class="unsupported-icon k-${kind}">${icon(kindIcon(kind))}</div>
           <h2>${esc(fileName)}</h2>
-          <p class="unsupported-type">${esc(typeLabel(fileName))} 文件 · 这个类型不支持在线预览</p>
-          <a class="primary-btn" href="${esc(download)}" download="${esc(fileName)}">${icon('download')}<span>下载文件</span></a>
-          <p class="unsupported-hint">下载后，用手机里对应的应用打开。</p>
+          <p class="unsupported-type">${esc(typeLabel(fileName))} 文件 · 当前浏览器不能直接预览这个类型</p>
+          <div class="unsupported-actions">
+            <a class="primary-btn" href="${esc(download)}" download="${esc(fileName)}">${icon('download')}<span>下载文件</span></a>
+            <a class="ghost-btn" href="${backHash}">${icon('arrow-left')}<span>返回文件夹</span></a>
+          </div>
+          <p class="unsupported-hint">下载后可以用手机里对应的应用打开；想回文件列表时，点这里或左上角「返回」都可以。</p>
         </div>
       </div>
     </div>`;
   }
   return `<div class="viewer${light ? ' light' : ''}" data-kind="${kind}">
     <header class="viewer-bar">
-      <a class="icon-btn" href="${backHash}" aria-label="返回文件夹" title="返回文件夹">${icon('arrow-left')}</a>
+      ${back}
       <div class="viewer-title">${esc(fileName)}</div>
-      <a class="icon-btn" href="${esc(download)}" download="${esc(fileName)}" aria-label="下载" title="下载">${icon('download')}</a>
+      ${dlBtn}
     </header>
     ${body}
   </div>`;
@@ -928,22 +968,270 @@ function bindViewerBasics() {
   const copyBtn = $('#btn-copy');
   if (copyBtn) {
     copyBtn.addEventListener('click', async () => {
-      if (!state.viewer.text) return;
+      if (!state.viewer.text) { toast('还没有可复制的内容'); return; }
       const ok = await copyText(state.viewer.text);
-      toast(ok ? '已复制全文' : '复制失败，请长按文本手动选择');
+      toast(ok ? (state.viewer.chapters ? '已复制当前已加载的章节' : '已复制全文') : '复制失败，请长按文本手动选择');
     });
   }
 }
 
-async function loadTextViewer(seq, folderId, filePath) {
-  const pre = $('#text-view');
+/* ---------- 文本阅读：章节连续阅读 / 电子书 ---------- */
+
+function chapterLabel(name) {
+  return String(name || '').replace(/\.[^.]+$/, '');
+}
+
+function cleanChapterContent(raw, title) {
+  const lines = String(raw || '').replace(/\r\n?/g, '\n').split('\n');
+  let idx = 0;
+  while (idx < lines.length && !lines[idx].trim()) idx += 1;
+  if (idx < lines.length) {
+    const first = lines[idx].trim();
+    const headingLike = first === title || (/^第\s*[0-9零〇一二两三四五六七八九十百千万]+\s*[章节回集卷部篇话]/.test(first) && first.length <= 40);
+    if (headingLike) idx += 1;
+  }
+  return lines.slice(idx).join('\n').replace(/^\s*\n+/, '');
+}
+
+function chapterSectionHtml(index, chapter, data, showHeading) {
+  const title = chapter ? chapterLabel(chapter.name) : '';
+  const content = showHeading ? cleanChapterContent(data.content || '', title) : (data.content || '');
+  return `<section class="chapter-section${showHeading ? '' : ' plain-section'}" id="chapter-${index}" data-chapter-index="${index}">
+    ${showHeading ? `<h2 class="chapter-heading">${esc(title)}</h2>` : ''}
+    <div class="chapter-body">${esc(content)}</div>
+    ${data.truncated ? '<div class="chapter-cut">本章文件较大，只显示前 160 KB；完整内容可以点右上角下载原文件。</div>' : ''}
+  </section>`;
+}
+
+function updateChapterChrome() {
+  const v = state.viewer;
+  const progress = $('#chapter-progress');
+  const prev = $('#btn-prev-chapter');
+  const next = $('#btn-next-chapter');
+  if (!v.chapters) {
+    if (progress) progress.hidden = true;
+    if (prev) prev.hidden = true;
+    if (next) next.hidden = true;
+    return;
+  }
+  const focus = v.focusIndex >= 0 ? v.focusIndex : v.chapterIndex;
+  const total = v.chapters.length;
+  if (progress) {
+    progress.hidden = false;
+    progress.textContent = `第 ${focus + 1} / ${total} 章`;
+  }
+  if (prev) {
+    prev.hidden = focus <= 0;
+    prev.disabled = focus <= 0;
+  }
+  if (next) {
+    next.hidden = focus >= total - 1;
+    next.disabled = focus >= total - 1;
+  }
+}
+
+function updateTextFooter() {
+  const v = state.viewer;
+  const view = $('#text-view');
+  const note = $('#text-note');
+  const oldEnd = $('#chapter-end');
+  if (oldEnd) oldEnd.remove();
+  if (!v.chapters) return;
+  const total = v.chapters.length;
+  if (note) {
+    const loaded = Math.max(0, v.loadedIndex - v.chapterIndex + 1);
+    const bits = [`已加载 ${loaded} / ${total} 章`];
+    if (v.encoding && v.encoding !== 'utf-8') bits.push(`按 ${v.encoding} 读取`);
+    if (v.loadedIndex < total - 1) bits.push('看到末尾自动接下一章');
+    note.textContent = bits.join(' · ');
+  }
+  if (!view) return;
+  const end = document.createElement('div');
+  end.className = 'chapter-end';
+  end.id = 'chapter-end';
+  if (v.chapterError) {
+    end.innerHTML = `<span>下一章没接上：${esc(v.chapterError)}</span><button class="tool-btn" id="chapter-retry" type="button">重试</button>`;
+  } else if (v.chapterLoading) {
+    end.textContent = '正在接下一章…';
+  } else if (v.loadedIndex < total - 1) {
+    end.textContent = `本章完 · 继续向下看会自动接「${chapterLabel(v.chapters[v.loadedIndex + 1].name)}」`;
+  } else {
+    end.textContent = `已到全书最后一章（共 ${total} 章）`;
+  }
+  view.appendChild(end);
+  const retry = $('#chapter-retry');
+  if (retry) {
+    retry.addEventListener('click', () => {
+      v.chapterError = '';
+      updateTextFooter();
+      appendNextChapter(state.renderSeq, { scrollTo: true });
+    });
+  }
+}
+
+function updateFocusFromScroll() {
+  const v = state.viewer;
+  const view = $('#text-view');
+  if (!v.chapters || !view) return;
+  let focus = v.chapterIndex;
+  const probe = view.scrollTop + 64;
+  const sections = $$('.chapter-section', view);
+  for (const sec of sections) {
+    const idx = Number(sec.dataset.chapterIndex);
+    if (!Number.isFinite(idx)) continue;
+    if (sec.offsetTop <= probe) focus = idx;
+    else break;
+  }
+  if (focus >= 0 && focus !== v.focusIndex) {
+    v.focusIndex = focus;
+    updateChapterChrome();
+  }
+}
+
+function scrollToChapter(index) {
+  const view = $('#text-view');
+  const sec = $('#chapter-' + index);
+  if (!view || !sec) return;
+  view.scrollTo({ top: Math.max(0, sec.offsetTop - 8), behavior: 'smooth' });
+}
+
+function checkTextBottom(seq) {
+  const v = state.viewer;
+  const view = $('#text-view');
+  if (!v.chapters || !view || v.chapterLoading || v.chapterError) return;
+  if (v.loadedIndex >= v.chapters.length - 1) return;
+  if (view.scrollTop + view.clientHeight >= view.scrollHeight - 140) {
+    appendNextChapter(seq);
+  }
+}
+
+async function appendNextChapter(seq, opts = {}) {
+  const v = state.viewer;
+  if (!v.chapters || v.chapterLoading) return false;
+  const nextIdx = v.loadedIndex + 1;
+  if (nextIdx >= v.chapters.length) return false;
+  const chapter = v.chapters[nextIdx];
+  const view = $('#text-view');
+  if (!view) return false;
+  v.chapterLoading = true;
+  v.chapterError = '';
+  const oldEnd = $('#chapter-end');
+  if (oldEnd) oldEnd.remove();
+  updateTextFooter();
+  try {
+    const params = new URLSearchParams({ folder: v.folderId, path: chapter.path });
+    const data = await api('/api/text?' + params.toString());
+    if (seq !== state.renderSeq) return false;
+    const holder = document.createElement('div');
+    holder.innerHTML = chapterSectionHtml(nextIdx, chapter, data, true);
+    const section = holder.firstElementChild;
+    if (section) view.appendChild(section);
+    v.loadedIndex = nextIdx;
+    const clean = cleanChapterContent(data.content || '', chapterLabel(chapter.name));
+    v.text += (v.text ? '\n\n' : '') + `${chapterLabel(chapter.name)}\n\n${clean}`;
+    updateChapterChrome();
+    if (opts && opts.scrollTo) scrollToChapter(nextIdx);
+    setTimeout(() => { if (seq === state.renderSeq) checkTextBottom(seq); }, 60);
+    return true;
+  } catch (e) {
+    if (seq !== state.renderSeq || e.code === 'auth_required') return false;
+    v.chapterError = e.message || '网络错误';
+    return false;
+  } finally {
+    if (seq === state.renderSeq) {
+      v.chapterLoading = false;
+      updateTextFooter();
+    }
+  }
+}
+
+function goPrevChapter(seq) {
+  const v = state.viewer;
+  if (!v.chapters) return;
+  const focus = v.focusIndex >= 0 ? v.focusIndex : v.chapterIndex;
+  const target = focus - 1;
+  if (target < 0) return;
+  if ($('#chapter-' + target)) {
+    scrollToChapter(target);
+    return;
+  }
+  const chapter = v.chapters[target];
+  if (!chapter) return;
+  location.hash = viewHash(v.folderId, chapter.path, v.fromPath || parentDir(chapter.path));
+}
+
+async function goNextChapter(seq) {
+  const v = state.viewer;
+  if (!v.chapters) return;
+  const focus = v.focusIndex >= 0 ? v.focusIndex : v.chapterIndex;
+  const target = focus + 1;
+  if (target >= v.chapters.length) return;
+  if ($('#chapter-' + target)) {
+    scrollToChapter(target);
+    return;
+  }
+  if (target === v.loadedIndex + 1) {
+    await appendNextChapter(seq, { scrollTo: true });
+  }
+}
+
+async function initTextViewer(seq, folderId, filePath) {
+  const view = $('#text-view');
   const note = $('#text-note');
   try {
     const params = new URLSearchParams({ folder: folderId, path: filePath });
-    const data = await api('/api/text?' + params.toString());
+    const ext = fileExtClient(baseName(filePath));
+    const tasks = [api('/api/text?' + params.toString())];
+    if (ext === 'txt') {
+      tasks.push(api('/api/book?' + params.toString()).catch(() => null));
+    }
+    const [data, book] = await Promise.all(tasks);
     if (seq !== state.renderSeq) return;
-    state.viewer.text = data.content || '';
-    if (pre) pre.textContent = state.viewer.text;
+    const v = state.viewer;
+    v.encoding = data.encoding || 'utf-8';
+    v.text = data.content || '';
+    if (!view) return;
+
+    const usable = book && book.eligible && Array.isArray(book.chapters) && book.chapters.length >= 2;
+    if (usable) {
+      let idx = Number.isInteger(book.current) ? book.current : -1;
+      if (idx < 0 || !book.chapters[idx] || book.chapters[idx].path !== filePath) {
+        idx = book.chapters.findIndex((chapter) => chapter.path === filePath);
+      }
+      if (idx >= 0) {
+        v.chapters = book.chapters;
+        v.chapterIndex = idx;
+        v.loadedIndex = idx;
+        v.focusIndex = idx;
+        v.bookTitle = book.title || '';
+        v.text = cleanChapterContent(data.content || '', chapterLabel(book.chapters[idx].name));
+        view.innerHTML = chapterSectionHtml(idx, book.chapters[idx], data, true);
+        const wrapBtn = $('#btn-wrap');
+        if (wrapBtn) wrapBtn.hidden = true;
+        updateChapterChrome();
+        updateTextFooter();
+
+        const prevBtn = $('#btn-prev-chapter');
+        const nextBtn = $('#btn-next-chapter');
+        if (prevBtn) prevBtn.addEventListener('click', () => goPrevChapter(seq));
+        if (nextBtn) nextBtn.addEventListener('click', () => goNextChapter(seq));
+        let raf = 0;
+        view.addEventListener('scroll', () => {
+          if (raf) return;
+          raf = requestAnimationFrame(() => {
+            raf = 0;
+            if (seq !== state.renderSeq) return;
+            updateFocusFromScroll();
+            checkTextBottom(seq);
+          });
+        }, { passive: true });
+        view.scrollTop = 0;
+        setTimeout(() => { if (seq === state.renderSeq) checkTextBottom(seq); }, 120);
+        return;
+      }
+    }
+
+    view.innerHTML = `<div class="chapter-section plain-section"><div class="chapter-body">${esc(data.content || '')}</div></div>`;
     if (note) {
       const bits = [];
       if (data.encoding && data.encoding !== 'utf-8') bits.push(`按 ${data.encoding} 读取`);
@@ -953,87 +1241,122 @@ async function loadTextViewer(seq, folderId, filePath) {
     }
   } catch (e) {
     if (seq !== state.renderSeq || e.code === 'auth_required') return;
-    if (pre) pre.textContent = `读取失败：${e.message || '请稍后再试'}`;
+    if (view) view.innerHTML = `<div class="text-placeholder">读取失败：${esc(e.message || '请稍后再试')}</div>`;
     if (note) note.textContent = '';
   }
 }
 
-function goImage(step) {
+/* ---------- 图片 / 视频：同类文件列表与左右滑动切换 ---------- */
+
+function updateMediaNav() {
+  const v = state.viewer;
+  const prev = $('#media-prev');
+  const next = $('#media-next');
+  const multi = v.items.length > 1 && v.index >= 0;
+  if (prev) prev.hidden = !multi;
+  if (next) next.hidden = !multi;
+  const foot = $('#viewer-foot');
+  if (foot) {
+    const bits = [];
+    if (multi) bits.push(`${v.index + 1} / ${v.items.length}`);
+    const cur = v.index >= 0 ? v.items[v.index] : null;
+    if (cur) {
+      bits.push(formatSize(cur.size));
+      bits.push(formatTime(cur.mtime));
+    }
+    if (multi) bits.push('左右滑动切换');
+    foot.textContent = bits.join(' · ');
+  }
+}
+
+function goMedia(step) {
   const v = state.viewer;
   if (!v.items || v.items.length < 2 || v.index < 0) return;
+  const media = document.querySelector('#viewer-video, #viewer-audio');
+  if (media && typeof media.pause === 'function') {
+    try { media.pause(); } catch (e) { /* 忽略 */ }
+  }
   const n = v.items.length;
   const nextIndex = (v.index + step + n) % n;
   const next = v.items[nextIndex];
   location.hash = viewHash(v.folderId, next.path, v.fromPath);
 }
 
-function updateImageNav() {
-  const v = state.viewer;
-  const prev = $('#img-prev');
-  const next = $('#img-next');
-  const multi = v.items.length > 1 && v.index >= 0;
-  if (prev) prev.hidden = !multi;
-  if (next) next.hidden = !multi;
-  const foot = $('#viewer-foot');
-  if (foot) {
-    const cur = v.index >= 0 ? v.items[v.index] : null;
-    foot.textContent = cur ? `${v.index + 1} / ${v.items.length} · ${formatSize(cur.size)} · ${formatTime(cur.mtime)}` : '';
-  }
-}
-
-async function loadImageSiblings(seq, folderId, filePath, from) {
+async function loadMediaSiblings(seq, folderId, filePath, from, kind) {
   try {
     const params = new URLSearchParams({ folder: folderId, path: from || '' });
     const data = await api('/api/list?' + params.toString());
     if (seq !== state.renderSeq) return;
     const items = data.entries
-      .filter((item) => !item.is_dir && item.kind === 'image')
+      .filter((item) => !item.is_dir && item.kind === kind)
       .sort((a, b) => a.name.localeCompare(b.name, 'zh-CN', { numeric: true, sensitivity: 'base' }));
     const index = items.findIndex((item) => item.path === filePath);
-    state.viewer.items = items;
-    state.viewer.index = index;
-    updateImageNav();
+    if (index < 0) {
+      state.viewer.items = [];
+      state.viewer.index = -1;
+    } else {
+      state.viewer.items = items;
+      state.viewer.index = index;
+    }
+    updateMediaNav();
   } catch (e) {
-    /* 没有同级列表也能看当前这张，不打断查看 */
+    /* 没有同级列表也能看当前这个，不打断查看 */
   }
 }
 
-function setupImageViewer({ folderId, filePath, fileName, seq }) {
-  const img = $('#viewer-img');
-  const stage = $('#image-stage');
-  if (img && stage) {
-    img.addEventListener('error', () => {
-      if (seq !== state.renderSeq) return;
-      img.hidden = true;
-      const err = document.createElement('div');
-      err.className = 'viewer-error';
-      err.innerHTML = `${icon('image')}<p>这张图片无法直接显示，可能是格式不受支持。</p><a class="ghost-btn" href="${esc(fileUrl(folderId, filePath, true))}" download="${esc(fileName)}">${icon('download')}<span>下载原图</span></a>`;
-      stage.appendChild(err);
-    });
+function setupMediaViewer({ folderId, filePath, fileName, kind, seq }) {
+  const stage = $('#media-stage');
+  const prev = $('#media-prev');
+  const next = $('#media-next');
+  if (prev) prev.addEventListener('click', () => goMedia(-1));
+  if (next) next.addEventListener('click', () => goMedia(1));
+  if (!stage) return;
+
+  if (kind === 'image') {
+    const img = $('#viewer-img');
+    if (img) {
+      img.addEventListener('error', () => {
+        if (seq !== state.renderSeq) return;
+        stage.innerHTML = `<div class="viewer-error">${icon('image')}<p>这张图片无法直接显示，可能是格式不受支持。</p><div class="viewer-error-actions"><a class="ghost-btn" href="${esc(fileUrl(folderId, filePath, true))}" download="${esc(fileName)}">${icon('download')}<span>下载原图</span></a><a class="ghost-btn" href="${state.viewer.backHash}">${icon('arrow-left')}<span>返回文件夹</span></a></div></div>`;
+      });
+    }
   }
-  const prev = $('#img-prev');
-  const next = $('#img-next');
-  if (prev) prev.addEventListener('click', () => goImage(-1));
-  if (next) next.addEventListener('click', () => goImage(1));
-  if (stage) {
-    let tracking = false;
-    let sx = 0;
-    let sy = 0;
-    stage.addEventListener('touchstart', (e) => {
-      if (e.touches.length !== 1) { tracking = false; return; }
-      tracking = true;
-      sx = e.touches[0].clientX;
-      sy = e.touches[0].clientY;
-    }, { passive: true });
-    stage.addEventListener('touchend', (e) => {
-      if (!tracking || e.changedTouches.length !== 1) return;
-      tracking = false;
-      const dx = e.changedTouches[0].clientX - sx;
-      const dy = e.changedTouches[0].clientY - sy;
-      if (Math.abs(dx) > 52 && Math.abs(dx) > Math.abs(dy) * 1.25) goImage(dx < 0 ? 1 : -1);
-    }, { passive: true });
-    stage.addEventListener('touchcancel', () => { tracking = false; }, { passive: true });
-  }
+
+  let tracking = false;
+  let sx = 0;
+  let sy = 0;
+  let started = 0;
+  stage.addEventListener('touchstart', (e) => {
+    if (e.touches.length !== 1) { tracking = false; return; }
+    const touch = e.touches[0];
+    if (kind === 'video') {
+      const video = $('#viewer-video');
+      if (video) {
+        const rect = video.getBoundingClientRect();
+        // 视频底部是进度条和播放控制，别把拖进度误当成翻下一个
+        if (touch.clientY > rect.bottom - 78 && touch.clientX >= rect.left && touch.clientX <= rect.right) {
+          tracking = false;
+          return;
+        }
+      }
+    }
+    tracking = true;
+    sx = touch.clientX;
+    sy = touch.clientY;
+    started = Date.now();
+  }, { passive: true });
+  stage.addEventListener('touchend', (e) => {
+    if (!tracking || e.changedTouches.length !== 1) return;
+    tracking = false;
+    const touch = e.changedTouches[0];
+    const dx = touch.clientX - sx;
+    const dy = touch.clientY - sy;
+    if (Date.now() - started > 950) return;
+    if (Math.abs(dx) >= 56 && Math.abs(dx) > Math.abs(dy) * 1.35) {
+      goMedia(dx < 0 ? 1 : -1);
+    }
+  }, { passive: true });
+  stage.addEventListener('touchcancel', () => { tracking = false; }, { passive: true });
 }
 
 function renderViewer(folderId, filePath, fromPath) {
@@ -1047,22 +1370,26 @@ function renderViewer(folderId, filePath, fromPath) {
   const from = fromPath || parent;
   const backHash = browseHash(folderId, from);
   const light = ['text', 'pdf', 'doc', 'archive', 'other'].includes(kind);
-  state.viewer = { items: [], index: -1, folderId, filePath, fromPath: from, backHash, text: '' };
+  state.viewer = {
+    kind, items: [], index: -1, folderId, filePath, fileName, fromPath: from, backHash, text: '',
+    chapters: null, chapterIndex: -1, loadedIndex: -1, focusIndex: -1, chapterLoading: false, chapterError: '', bookTitle: '', encoding: 'utf-8',
+  };
   appEl.innerHTML = viewerHtml({ folderId, filePath, fileName, kind, from, backHash, light });
   bindViewerBasics();
   if (kind === 'text') {
-    loadTextViewer(seq, folderId, filePath);
-  } else if (kind === 'image') {
-    setupImageViewer({ folderId, filePath, fileName, seq });
-    loadImageSiblings(seq, folderId, filePath, from);
-  } else if (kind === 'video') {
-    const video = $('#viewer-video');
-    if (video) video.addEventListener('error', () => {
-      if (seq !== state.renderSeq) return;
-      const stage = video.closest('.viewer-stage');
-      if (!stage) return;
-      stage.innerHTML = `<div class="viewer-error">${icon('video')}<p>浏览器没能播放这个视频，可能是编码格式不受支持。<br>下载到手机后用本地播放器打开试试。</p><a class="ghost-btn" href="${esc(fileUrl(folderId, filePath, true))}" download="${esc(fileName)}">${icon('download')}<span>下载视频</span></a></div>`;
-    });
+    initTextViewer(seq, folderId, filePath);
+  } else if (kind === 'image' || kind === 'video') {
+    setupMediaViewer({ folderId, filePath, fileName, kind, seq });
+    loadMediaSiblings(seq, folderId, filePath, from, kind);
+    if (kind === 'video') {
+      const video = $('#viewer-video');
+      if (video) video.addEventListener('error', () => {
+        if (seq !== state.renderSeq) return;
+        const stage = video.closest('.viewer-stage');
+        if (!stage) return;
+        stage.innerHTML = `<div class="viewer-error">${icon('video')}<p>浏览器没能播放这个视频，可能是编码格式不受支持。<br>下载到手机后用本地播放器打开试试。</p><div class="viewer-error-actions"><a class="ghost-btn" href="${esc(fileUrl(folderId, filePath, true))}" download="${esc(fileName)}">${icon('download')}<span>下载视频</span></a><a class="ghost-btn" href="${state.viewer.backHash}">${icon('arrow-left')}<span>返回文件夹</span></a></div></div>`;
+      });
+    }
   } else if (kind === 'audio') {
     const audio = $('#viewer-audio');
     if (audio) audio.addEventListener('error', () => toast('这个音频格式浏览器没能播放，下载后试试'));
@@ -1633,9 +1960,9 @@ function onGlobalKey(e) {
   const route = parseRoute();
   if (route.name !== 'view') return;
   if (e.key === 'ArrowLeft') {
-    if (state.viewer.items.length > 1) { e.preventDefault(); goImage(-1); }
+    if (state.viewer.items.length > 1) { e.preventDefault(); goMedia(-1); }
   } else if (e.key === 'ArrowRight') {
-    if (state.viewer.items.length > 1) { e.preventDefault(); goImage(1); }
+    if (state.viewer.items.length > 1) { e.preventDefault(); goMedia(1); }
   } else if (e.key === 'Escape') {
     const back = state.viewer.backHash || '#/';
     location.hash = back;
