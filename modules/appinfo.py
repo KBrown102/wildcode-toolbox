@@ -7,7 +7,7 @@
 """
 
 APP_TITLE = "WildCode 工具箱"
-__version__ = "3.11.0.0"
+__version__ = "3.12.0.0"
 APP_VERSION = "v%s" % ".".join(__version__.split(".")[:2])  # v2.9
 APP_ID = "WildCodeToolbox"
 PUBLISHER = "WildCode"

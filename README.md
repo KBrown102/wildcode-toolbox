@@ -15,7 +15,7 @@
 
 > **改名说明（v3.5.0.0）**：本版由「WildCode 系统优化工具」更名为「WildCode 工具箱」（英文 WildCode Toolbox）。功能早已超出系统优化范围，图标也是工具箱造型，名称与图形对齐；仓库同步更名为 `KBrown102/wildcode-toolbox`。下文早期段落里的 `WinToolbox.exe`、`%APPDATA%\WinToolbox`、旧产品名属于历史记录，保留未改；当前版本可执行文件名为 `WildCodeToolbox.exe`，数据目录 `%APPDATA%\WildCodeToolbox`。
 
-> **当前版本 v3.11.0.0**：文件站手机端统一查看壳、图片/视频左右滑动切换、TXT 章节自动续读、章节文件夹一键转 EPUB 电子书（见 8.23）。
+> **当前版本 v3.12.0.0**：全系列切换 WildCode 黑金代码框图标，应用图标改由 `assets/app_icon_1024.png`（矢量源 `assets/app_icon.svg`）生成；v3.11 的文件站手机端统一查看壳、左右滑动切换、TXT 续读与 EPUB 转换一并包含。
 > - v2.0：深色**玻璃拟态（毛玻璃 + 圆角卡片）**界面、导航与程序图标全面接入真实 .ico 图标、
 >   列表项支持**右键菜单**、进程/应用列表显示**真实程序图标**、**PyInstaller 单文件 exe**；
 > - v2.1：新增**右下角系统托盘**（CPU/内存占用显示、内存清理、开机自启、退出）、**无边框窗口**
@@ -56,6 +56,7 @@
 > - v3.9：第 8 个组件**文件搜索**（类 Everything 的本机索引 + 实时监听 + 通配符 / 扩展名 / 路径 / 范围筛选，`--app file_search` 可独立开窗）；托盘右键菜单新增**「小组件」**分组（常驻组件开/关与打开配置，文件夹 / 文件搜索直接开独立窗）；组件中心挪到导航第一位、仍是默认首页；界面按官网预览页改成一维贴边布局（52 px 标题栏 / 196 px 侧栏 / 30 px 状态栏、两列等宽组件卡、标题栏显示完整版本号）；文件搜索默认只索引系统盘并加 300 万条上限，缓存不再运行期高频整写、保存和加载不再复制整份路径缓冲。见 8.20。
 - v3.10：主题包换成壁纸同款五套（岩灰 / 暮海 / 松风 / 砂野 / 墨笺），设置页外观改成通栏主题卡，卡片、面板、表头底色改轻并跟随主题；垃圾清理新增「回收站」分组，默认不勾选、清空走系统接口（见 8.21、8.22）。
 - v3.11：文件站手机端给所有可预览文件套上固定顶栏的查看壳（返回 / 文件名 / 下载），图片和视频支持左右滑动切换同类文件，TXT 章节滚到底自动接下一章；章节文件夹顶部新增电子书卡片，可「开始阅读」或「转成电子书」下载 EPUB。见 8.23。
+- v3.12：图标换成 WildCode 黑金代码框（深墨底板 + 金色花括号 + 白色工具箱 + 暖橙锁扣）；旧 `make_assets.py` 里的应用图标绘制已移除，`tools/make_app_icon.py` 只从 `assets/app_icon_1024.png` 生成 `app.ico` / `app_256.png`。
 
 - 除「检查更新」和组件里需要显式开启的联网功能（GitHub / Steam 加速、文件站及其外网隧道、便签 AI 汇总）外，
   其余功能都是本机离线实现，不上传数据；
@@ -280,10 +281,11 @@ WildCodeToolbox/（源码目录与仓库早期叫 WinToolbox，文件名沿用�
 │  ├─ build_exe.py              # 打包入口：--mode portable|onedir|both，自动为 modules\、gui\、webui\ 下所有模块补 --hidden-import，并带 --add-data webui（见 8.6、8.12、10）
 │  ├─ build_installer.py        # 把目录版打成安装包：找 ISCC，调 tools\installer\WildCodeToolbox.iss（见 8.8、10）
 │  ├─ bump_version.py           # 改版本号：同步 appinfo.py 与 version_info.txt（见 8.7）
-│  ├─ make_assets.py            # 生成 .ico 与导航图标
+│  ├─ make_app_icon.py          # 从 assets/app_icon_1024.png 生成 app.ico / app_256.png
+│  ├─ make_assets.py            # 生成侧边栏导航图标（不再管应用图标）
 │  ├─ make_theme_backgrounds.py # 生成四套主题包背景插画（见 8.17）
 │  ├─ regress_theme_pack.py     # 主题包整套套用回归（见 8.17）
-│  ├─ version_info.txt          # exe 版本资源（当前 3.10.0.0，无 BOM）
+│  ├─ version_info.txt          # exe 版本资源（当前 3.12.0.0，无 BOM）
 │  ├─ installer/                # WildCodeToolbox.iss（Inno Setup 脚本）+ ChineseSimplified.isl（官方中文语言包）
 │  └─ verify/                   # 冒烟脚本与性能探头（smoke_*、probe_*、e2e_*，见 7. 与 8.3）
 ├─ dist/WildCodeToolbox.exe          # 便携版（单文件，直接跑）

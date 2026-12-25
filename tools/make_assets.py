@@ -2,9 +2,9 @@
 """生成 WildCodeToolbox 图标资源（4 倍超采样绘制，输出边缘平滑）。
 
 产出：
-    assets/app.ico                 多尺寸程序图标（16/24/32/48/64/128/256），接入窗口与 exe
-    assets/app_256.png             程序图标 PNG 预览（用于文档与窗口图像）
     assets/icons/nav_*.png         侧边栏功能图标（白色描边，运行时按状态着色）
+
+程序图标 app.ico / app_256.png 已改由 tools/make_app_icon.py 从 assets/app_icon_1024.png 生成。
 
 用法：
     python tools/make_assets.py
@@ -55,74 +55,6 @@ def _scaled_rect(size, x1, y1, x2, y2):
 
 
 # ------------------------------------------------------------------ 程序图标
-def make_app_icon(size=256, supersample=SS):
-    """工具箱造型的程序图标：深色玻璃底 + 白色工具箱 + 蓝色点缀。"""
-    work = size * supersample
-    unit = work / 256.0
-
-    canvas = Image.new("RGBA", (work, work), (0, 0, 0, 0))
-
-    # 底板
-    panel = glossy_panel((work, work), int(58 * unit), (40, 60, 104, 255), (14, 20, 36, 255))
-    canvas.alpha_composite(panel)
-
-    # 顶部冷光
-    halo = Image.new("RGBA", (work, work), (0, 0, 0, 0))
-    ImageDraw.Draw(halo).ellipse(
-        [int(34 * unit), int(-30 * unit), int(222 * unit), int(126 * unit)],
-        fill=(88, 152, 255, 92),
-    )
-    canvas.alpha_composite(halo.filter(ImageFilter.GaussianBlur(int(30 * unit))))
-
-    # 描边
-    border = Image.new("RGBA", (work, work), (0, 0, 0, 0))
-    ImageDraw.Draw(border).rounded_rectangle(
-        [int(3 * unit), int(3 * unit), work - int(3 * unit), work - int(3 * unit)],
-        radius=int(56 * unit),
-        outline=(118, 172, 255, 190),
-        width=max(2, int(3 * unit)),
-    )
-    canvas.alpha_composite(border)
-
-    draw = ImageDraw.Draw(canvas)
-
-    # 工具箱提手
-    draw.arc(
-        _scaled_rect(work, 92, 44, 164, 132),
-        start=180,
-        end=360,
-        fill=(226, 236, 255, 255),
-        width=max(3, int(15 * unit)),
-    )
-    # 箱体
-    draw.rounded_rectangle(
-        _scaled_rect(work, 44, 104, 212, 200),
-        radius=int(22 * unit),
-        fill=(238, 244, 255, 255),
-    )
-    # 箱盖分割线
-    draw.line(
-        [
-            (int(52 * unit), int(134 * unit)),
-            (int(204 * unit), int(134 * unit)),
-        ],
-        fill=(96, 132, 196, 255),
-        width=max(2, int(9 * unit)),
-    )
-    # 蓝色锁扣
-    draw.rounded_rectangle(
-        _scaled_rect(work, 116, 122, 140, 148),
-        radius=int(7 * unit),
-        fill=(64, 130, 250, 255),
-    )
-    # 底部蓝色装饰条
-    draw.rounded_rectangle(
-        _scaled_rect(work, 96, 170, 160, 182),
-        radius=int(6 * unit),
-        fill=(64, 130, 250, 255),
-    )
-
-    return canvas.resize((size, size), Image.LANCZOS)
 
 
 # ------------------------------------------------------------------ 侧边栏图标
@@ -212,17 +144,6 @@ NAV_ICONS = {
 # ------------------------------------------------------------------ 入口
 def main():
     os.makedirs(ICONS_DIR, exist_ok=True)
-
-    icon = make_app_icon(256)
-    ico_path = os.path.join(ASSETS_DIR, "app.ico")
-    icon.save(
-        ico_path,
-        format="ICO",
-        sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)],
-    )
-    icon.save(os.path.join(ASSETS_DIR, "app_256.png"), format="PNG")
-    print("[OK] %s" % ico_path)
-    print("[OK] %s" % os.path.join(ASSETS_DIR, "app_256.png"))
 
     for name, factory in NAV_ICONS.items():
         path = os.path.join(ICONS_DIR, name + ".png")

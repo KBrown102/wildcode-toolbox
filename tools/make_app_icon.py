@@ -1,66 +1,37 @@
 # -*- coding: utf-8 -*-
-"""生成透明底的应用图标（png + ico）。
+"""生成应用图标（png + ico）。
 
-工具箱造型：白色箱体 + 主色提手与锁扣，背景透明，不带方块底色。
-运行：python tools\\make_app_icon.py
+源图：assets/app_icon_1024.png（WildCode 黑金代码框 + 白色工具箱，透明底）。
+产出：assets/app_256.png（托盘/窗口用）、assets/app.ico（exe/安装包/托盘共用）。
+运行：py -3.12 tools/make_app_icon.py
 """
 
 import os
+import sys
 
-from PIL import Image, ImageDraw
+from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SRC = os.path.join(ROOT, "assets", "app_icon_1024.png")
 OUT_PNG = os.path.join(ROOT, "assets", "app_256.png")
 OUT_ICO = os.path.join(ROOT, "assets", "app.ico")
-
-SIZE = 512
-BODY = (236, 242, 250, 255)
-BODY_EDGE = (44, 59, 87, 255)
-ACCENT = (111, 147, 205, 255)
-ACCENT_DEEP = (86, 122, 180, 255)
-
-
-def _rounded(draw, box, radius, fill=None, outline=None, width=1):
-    draw.rounded_rectangle(box, radius=radius, fill=fill, outline=outline, width=width)
-
-
-def build():
-    image = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
-    draw = ImageDraw.Draw(image)
-
-    # 提手：先画主色圆角框，箱体盖住下半截，只剩上面的弧
-    _rounded(draw, (152, 108, 360, 236), 44, fill=None, outline=ACCENT, width=18)
-    # 提手内圈再压一道深色，避免和主色糊成一片
-    _rounded(draw, (170, 126, 342, 220), 32, fill=None, outline=ACCENT_DEEP, width=4)
-
-    # 箱体
-    _rounded(draw, (92, 208, 420, 404), 46, fill=BODY)
-    _rounded(draw, (92, 208, 420, 404), 46, fill=None, outline=BODY_EDGE, width=7)
-
-    # 顶部浅淡分隔，做出盖子的意思
-    draw.rounded_rectangle((112, 246, 400, 252), radius=3, fill=(196, 210, 232, 255))
-
-    # 锁扣
-    _rounded(draw, (226, 196, 286, 262), 14, fill=ACCENT)
-    _rounded(draw, (238, 218, 274, 240), 8, fill=(247, 250, 255, 255))
-
-    # 抽屉线
-    draw.rounded_rectangle((150, 316, 362, 328), radius=6, fill=ACCENT_DEEP)
-
-    # 比例上的收缩：让四周留一点透明边，小尺寸下更好认
-    return image.crop((40, 60, 472, 452)).resize((SIZE, SIZE), Image.LANCZOS)
+SIZES = [(16, 16), (20, 20), (24, 24), (32, 32), (40, 40), (48, 48), (64, 64), (128, 128), (256, 256)]
 
 
 def main():
-    image = build()
-    image.resize((256, 256), Image.LANCZOS).save(OUT_PNG)
-    image.save(
-        OUT_ICO,
-        sizes=[(256, 256), (128, 128), (64, 64), (48, 48), (32, 32), (24, 24), (16, 16)],
-    )
+    if not os.path.isfile(SRC):
+        print("缺少源图：%s" % SRC)
+        return 1
+    image = Image.open(SRC).convert("RGBA")
+    if image.width != image.height:
+        print("源图不是正方形：%d×%d" % image.size)
+        return 1
+    image.resize((256, 256), Image.LANCZOS).save(OUT_PNG, format="PNG", optimize=True)
+    image.save(OUT_ICO, format="ICO", sizes=SIZES)
     print("已生成", OUT_PNG)
     print("已生成", OUT_ICO)
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
