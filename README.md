@@ -15,7 +15,7 @@
 
 > **改名说明（v3.5.0.0）**：本版由「WildCode 系统优化工具」更名为「WildCode 工具箱」（英文 WildCode Toolbox）。功能早已超出系统优化范围，图标也是工具箱造型，名称与图形对齐；仓库同步更名为 `KBrown102/wildcode-toolbox`。下文早期段落里的 `WinToolbox.exe`、`%APPDATA%\WinToolbox`、旧产品名属于历史记录，保留未改；当前版本可执行文件名为 `WildCodeToolbox.exe`，数据目录 `%APPDATA%\WildCodeToolbox`。
 
-> **当前版本 v3.12.0.0**：全系列切换 WildCode 黑金代码框图标，应用图标改由 `assets/app_icon_1024.png`（矢量源 `assets/app_icon.svg`）生成；v3.11 的文件站手机端统一查看壳、左右滑动切换、TXT 续读与 EPUB 转换一并包含。
+> **当前版本 v3.12.0.1**：修复窗口左上角标题栏仍显示旧工具箱线稿的问题，改为直接加载 `webui/assets/app_icon.png`（与 `assets/app_256.png` 同源）。v3.12 的全系列黑金代码框图标与 v3.11 的文件站手机端更新一并包含。
 > - v2.0：深色**玻璃拟态（毛玻璃 + 圆角卡片）**界面、导航与程序图标全面接入真实 .ico 图标、
 >   列表项支持**右键菜单**、进程/应用列表显示**真实程序图标**、**PyInstaller 单文件 exe**；
 > - v2.1：新增**右下角系统托盘**（CPU/内存占用显示、内存清理、开机自启、退出）、**无边框窗口**
@@ -57,6 +57,7 @@
 - v3.10：主题包换成壁纸同款五套（岩灰 / 暮海 / 松风 / 砂野 / 墨笺），设置页外观改成通栏主题卡，卡片、面板、表头底色改轻并跟随主题；垃圾清理新增「回收站」分组，默认不勾选、清空走系统接口（见 8.21、8.22）。
 - v3.11：文件站手机端给所有可预览文件套上固定顶栏的查看壳（返回 / 文件名 / 下载），图片和视频支持左右滑动切换同类文件，TXT 章节滚到底自动接下一章；章节文件夹顶部新增电子书卡片，可「开始阅读」或「转成电子书」下载 EPUB。见 8.23。
 - v3.12：图标换成 WildCode 黑金代码框（深墨底板 + 金色花括号 + 白色工具箱 + 暖橙锁扣）；旧 `make_assets.py` 里的应用图标绘制已移除，`tools/make_app_icon.py` 只从 `assets/app_icon_1024.png` 生成 `app.ico` / `app_256.png`。
+- v3.12.0.1：标题栏左上角 logo 从旧的内嵌线稿 SVG 换成 `assets/app_icon.png`（28px），不再和 exe 图标脱节。
 
 - 除「检查更新」和组件里需要显式开启的联网功能（GitHub / Steam 加速、文件站及其外网隧道、便签 AI 汇总）外，
   其余功能都是本机离线实现，不上传数据；
@@ -285,7 +286,7 @@ WildCodeToolbox/（源码目录与仓库早期叫 WinToolbox，文件名沿用�
 │  ├─ make_assets.py            # 生成侧边栏导航图标（不再管应用图标）
 │  ├─ make_theme_backgrounds.py # 生成四套主题包背景插画（见 8.17）
 │  ├─ regress_theme_pack.py     # 主题包整套套用回归（见 8.17）
-│  ├─ version_info.txt          # exe 版本资源（当前 3.12.0.0，无 BOM）
+│  ├─ version_info.txt          # exe 版本资源（当前 3.12.0.1，无 BOM）
 │  ├─ installer/                # WildCodeToolbox.iss（Inno Setup 脚本）+ ChineseSimplified.isl（官方中文语言包）
 │  └─ verify/                   # 冒烟脚本与性能探头（smoke_*、probe_*、e2e_*，见 7. 与 8.3）
 ├─ dist/WildCodeToolbox.exe          # 便携版（单文件，直接跑）
@@ -1622,6 +1623,16 @@ Inno 升级只按新清单覆盖，不会主动删掉改名前留下的旧文件
 - **文件夹转 EPUB**：章节文件夹顶部显示「书名 · N 章」卡片，两个按钮：「开始阅读」直达排序后的第一章，「转成电子书」下载 `/api/ebook` 生成的标准 EPUB（`application/epub+zip`，含 EPUB3 nav 与 NCX 目录、`mimetype` 作为首个未压缩条目、正文 XML 转义与 UTF-8 / GB18030 / UTF-16 自动解码）。中文文件名用 `filename*` 下发，手机下载名如 `神雕侠侣.epub`。限制最多 1000 章、总计 64 MB、单章读取上限 8 MB。
 - **接口**：`GET /api/book?folder=<id>&path=<txt或文件夹路径>` 返回章节列表与当前章索引；`GET /api/ebook?folder=<id>&path=<文件夹路径>` 生成并下载电子书；`/api/list` 响应增加 `book` 字段。
 - **验证**：后端 `_tmp/test_fstation_book.py` 覆盖章节排序（楔子→第一章→第二章→第十章→第二十章→后记）、中文数字解析、`/api/list` 阅读顺序与 `book` 元数据、EPUB 解压 / XML 合法性 / `mimetype` 未压缩且第一项 / 转义 / 排除 readme / 空目录 400 / 路径穿越 400；手机视口 Playwright（390×844 触屏）覆盖电子书卡片、EPUB 下载名与 6 章目录、自动追加第二章、上 / 下一章、返回列表、图片左滑 / 右滑、视频底部控制区不误触、视频上半区左滑切换、PDF 壳内 iframe、zip 不支持卡片、普通 TXT 无章节按钮、1180 宽桌面阅读器，全部通过且 console 无报错。人工看截图后修了三处：章节文件夹按阅读顺序展示、章节正文换行并去重标题、视频左右箭头移到顶部角落避开原生控制条。
+
+### v3.12.0.1 发版记录
+
+| 产物 | 字节 | sha256 |
+| --- | --- | --- |
+| `dist\WildCodeToolbox-Setup-3.12.0.1.exe`（安装包） | 31566971 | `468c4b1ba2a747c25fb83103ab0058de539cb732f78c320904322901387dc63e` |
+| `dist\WildCodeToolbox.exe`（便携版） | 42241249 | `cdfc57cd947f7547fbf8b06accfc210507345be55c238ad28c509a99ff8ea369` |
+| `dist\WildCodeToolbox\WildCodeToolbox.exe`（目录版） | 8926669 | `a172bc95b4c23f493235828b31bf09b640d737510ccd0e968524be5b76f86269` |
+
+这三个都盖了 `CN=WildCode` 签名，`FileVersion` 3.12.0.1。修复窗口左上角标题栏仍显示旧工具箱线稿的问题，标题栏改为加载 `webui/assets/app_icon.png`（与 `assets/app_256.png` 同源），和 exe 图标统一为 WildCode 黑金代码框。发布地址：<https://github.com/KBrown102/wildcode-toolbox/releases/tag/v3.12.0.1>。
 
 ### v3.11.0.0 发版记录
 
