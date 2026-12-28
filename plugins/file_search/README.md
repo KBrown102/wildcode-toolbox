@@ -58,7 +58,7 @@
 | 内容 | 位置 |
 | --- | --- |
 | 搜索范围、排除目录、默认显示隐藏、排序方式 | `%APPDATA%\WildCodeToolbox\config.json` 的 `file_search` 段 |
-| 索引缓存 `index.cache` | `%APPDATA%\WildCodeToolbox\data\file_search\`，删掉它等于手动清缓存（下次打开重新扫） |
+| 索引缓存 `index.cache` | 跟随全局「缓存目录」设置，放在 `<缓存目录>\file_search\`；默认是软件目录下的 `cache\file_search\`（不可写时退回 `%LOCALAPPDATA%\WildCodeToolbox\cache\file_search\`）。删掉它等于手动清缓存（下次打开重新扫） |
 
 配置与缓存只在本机，不写安装目录，也不会打进安装包。
 

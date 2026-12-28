@@ -446,10 +446,77 @@ class FileSearchManager(object):
         self._walk_queued = set()
         self._walk_event = threading.Event()
         self._last_save_at = 0.0
+        self._cache_path = ""
 
     # ------------------------------------------------------------ 配置
+    def cache_root(self):
+        """索引目录跟着全局「缓存目录」走；默认是软件目录下的 cache\\file_search。"""
+        try:
+            from modules import settings
+            return os.path.join(settings.cache_dir(), "file_search")
+        except Exception:  # noqa: BLE001
+            return os.path.join(_config_dir(), "data", "file_search")
+
     def cache_path(self):
-        return os.path.join(_config_dir(), "data", "file_search", "index.cache")
+        return os.path.join(self.cache_root(), "index.cache")
+
+    def _relocate_cache_file(self, src, dest):
+        tmp = dest + ".relocate"
+        try:
+            if os.path.exists(tmp):
+                os.remove(tmp)
+            shutil.move(src, tmp)
+            os.replace(tmp, dest)
+            return True
+        except (OSError, shutil.Error):
+            try:
+                if os.path.exists(tmp):
+                    os.remove(tmp)
+            except OSError:
+                pass
+        try:
+            shutil.copy2(src, tmp)
+            os.replace(tmp, dest)
+            try:
+                os.remove(src)
+            except OSError:
+                pass
+            return True
+        except (OSError, shutil.Error):
+            try:
+                if os.path.exists(tmp):
+                    os.remove(tmp)
+            except OSError:
+                pass
+            return False
+
+    def sync_cache_location(self):
+        """缓存目录变了就把现有 index.cache 搬到新目录；旧版 AppData 缓存也一并迁走。"""
+        new_path = os.path.abspath(self.cache_path())
+        with self._save_lock:
+            old_path = self._cache_path
+            if old_path == new_path:
+                return False
+            self._cache_path = new_path
+            try:
+                os.makedirs(os.path.dirname(new_path), exist_ok=True)
+            except OSError:
+                return False
+            candidates = []
+            if old_path and old_path != new_path:
+                candidates.append(old_path)
+            legacy = os.path.abspath(os.path.join(_config_dir(), "data", "file_search", "index.cache"))
+            if legacy != new_path and legacy not in candidates:
+                candidates.append(legacy)
+            for src in candidates:
+                if os.path.isfile(src) and not os.path.isfile(new_path):
+                    self._relocate_cache_file(src, new_path)
+                if src != new_path and os.path.isfile(src) and os.path.isfile(new_path):
+                    try:
+                        os.remove(src)
+                    except OSError:
+                        pass
+            return True
 
     def _normalize_values(self, values):
         values = values if isinstance(values, dict) else {}
@@ -522,6 +589,7 @@ class FileSearchManager(object):
                 self._started = True
                 self._stop_all.clear()
                 self._start_maintenance_locked()
+        self.sync_cache_location()
         if first:
             # 第一次进来走 _boot：有匹配的缓存就直接读，没有再建索引
             self._fingerprint = fingerprint
@@ -834,7 +902,9 @@ class FileSearchManager(object):
                     self._building = False
                     self._last_error = "%s: %s" % (type(exc).__name__, exc)
             try:
-                with open(os.path.join(_config_dir(), "data", "file_search", "last_error.txt"),
+                err_dir = os.path.dirname(self.cache_path())
+                os.makedirs(err_dir, exist_ok=True)
+                with open(os.path.join(err_dir, "last_error.txt"),
                           "w", encoding="utf-8") as handle:
                     handle.write("%s: %s" % (type(exc).__name__, exc))
             except OSError:

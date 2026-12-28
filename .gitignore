@@ -12,6 +12,9 @@ __pycache__/
 *.log
 logs/
 
+# 默认缓存目录（源码运行时落在仓库根）
+/cache/
+
 # 界面审视截图（本机工作材料，不进仓库）
 docs/
 shot.png

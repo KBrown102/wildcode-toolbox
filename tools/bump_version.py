@@ -39,16 +39,16 @@ def main():
     version = ".".join(parts)
     tuple_literal = "(%s)" % ", ".join(parts)
 
-    with open(APPINFO, "r", encoding="utf-8") as handle:
+    with open(APPINFO, "r", encoding="utf-8", newline="") as handle:
         source = handle.read()
     updated, count = re.subn(r'__version__ = "[^"]*"', '__version__ = "%s"' % version, source)
     if count != 1:
         print("appinfo.py 里没找到唯一的 __version__ 赋值")
         return 1
-    with open(APPINFO, "w", encoding="utf-8") as handle:
+    with open(APPINFO, "w", encoding="utf-8", newline="") as handle:
         handle.write(updated)
 
-    with open(VERSION_INFO, "r", encoding="utf-8") as handle:
+    with open(VERSION_INFO, "r", encoding="utf-8", newline="") as handle:
         source = handle.read()
     source = re.sub(r"filevers=\([^)]*\)", "filevers=%s" % tuple_literal, source)
     source = re.sub(r"prodvers=\([^)]*\)", "prodvers=%s" % tuple_literal, source)

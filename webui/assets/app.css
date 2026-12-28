@@ -1516,6 +1516,8 @@ body.solo .status .right { display: none; }
 .fs-drawer-empty { padding: 2px 4px; font-size: 11.5px; color: var(--ink-3); }
 .fs-dinfo { font-size: 11.5px; line-height: 1.75; color: var(--ink-2); word-break: break-all; }
 .fs-dinfo.dim { color: var(--ink-3); font-size: 11px; }
+.fs-cache-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.fs-cache-actions .fs-mini { align-self: auto; }
 .fs-mini {
   height: 26px; padding: 0 10px; align-self: flex-start;
   border: 0; border-radius: 7px;

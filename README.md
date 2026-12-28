@@ -15,7 +15,7 @@
 
 > **改名说明（v3.5.0.0）**：本版由「WildCode 系统优化工具」更名为「WildCode 工具箱」（英文 WildCode Toolbox）。功能早已超出系统优化范围，图标也是工具箱造型，名称与图形对齐；仓库同步更名为 `KBrown102/wildcode-toolbox`。下文早期段落里的 `WinToolbox.exe`、`%APPDATA%\WinToolbox`、旧产品名属于历史记录，保留未改；当前版本可执行文件名为 `WildCodeToolbox.exe`，数据目录 `%APPDATA%\WildCodeToolbox`。
 
-> **当前版本 v3.12.0.1**：修复窗口左上角标题栏仍显示旧工具箱线稿的问题，改为直接加载 `webui/assets/app_icon.png`（与 `assets/app_256.png` 同源）。v3.12 的全系列黑金代码框图标与 v3.11 的文件站手机端更新一并包含。
+> **当前版本 v3.13.0.0**：文件搜索的索引缓存改为跟随全局「缓存目录」设置，默认放在软件目录下的 `cache\file_search\`（安装目录不可写时退回 `%LOCALAPPDATA%\WildCodeToolbox\cache`）；「索引设置」里可以直接更改缓存目录、恢复默认、打开目录，现有 `index.cache` 会跟着搬迁，旧版 `%APPDATA%\WildCodeToolbox\data\file_search\index.cache` 首次启动时自动迁移。v3.12 的全系列黑金代码框图标、标题栏修复与 v3.11 的文件站手机端更新一并包含。
 > - v2.0：深色**玻璃拟态（毛玻璃 + 圆角卡片）**界面、导航与程序图标全面接入真实 .ico 图标、
 >   列表项支持**右键菜单**、进程/应用列表显示**真实程序图标**、**PyInstaller 单文件 exe**；
 > - v2.1：新增**右下角系统托盘**（CPU/内存占用显示、内存清理、开机自启、退出）、**无边框窗口**
@@ -58,6 +58,7 @@
 - v3.11：文件站手机端给所有可预览文件套上固定顶栏的查看壳（返回 / 文件名 / 下载），图片和视频支持左右滑动切换同类文件，TXT 章节滚到底自动接下一章；章节文件夹顶部新增电子书卡片，可「开始阅读」或「转成电子书」下载 EPUB。见 8.23。
 - v3.12：图标换成 WildCode 黑金代码框（深墨底板 + 金色花括号 + 白色工具箱 + 暖橙锁扣）；旧 `make_assets.py` 里的应用图标绘制已移除，`tools/make_app_icon.py` 只从 `assets/app_icon_1024.png` 生成 `app.ico` / `app_256.png`。
 - v3.12.0.1：标题栏左上角 logo 从旧的内嵌线稿 SVG 换成 `assets/app_icon.png`（28px），不再和 exe 图标脱节。
+- v3.13：文件搜索索引缓存不再写死 `%APPDATA%`，改跟全局「缓存目录」走，默认软件目录下的 `cache`；索引设置里能改目录、恢复默认、打开目录，旧索引自动搬迁；安装包卸载时清 `{app}\cache`。
 
 - 除「检查更新」和组件里需要显式开启的联网功能（GitHub / Steam 加速、文件站及其外网隧道、便签 AI 汇总）外，
   其余功能都是本机离线实现，不上传数据；
@@ -286,7 +287,7 @@ WildCodeToolbox/（源码目录与仓库早期叫 WinToolbox，文件名沿用�
 │  ├─ make_assets.py            # 生成侧边栏导航图标（不再管应用图标）
 │  ├─ make_theme_backgrounds.py # 生成四套主题包背景插画（见 8.17）
 │  ├─ regress_theme_pack.py     # 主题包整套套用回归（见 8.17）
-│  ├─ version_info.txt          # exe 版本资源（当前 3.12.0.1，无 BOM）
+│  ├─ version_info.txt          # exe 版本资源（当前 3.13.0.0，无 BOM）
 │  ├─ installer/                # WildCodeToolbox.iss（Inno Setup 脚本）+ ChineseSimplified.isl（官方中文语言包）
 │  └─ verify/                   # 冒烟脚本与性能探头（smoke_*、probe_*、e2e_*，见 7. 与 8.3）
 ├─ dist/WildCodeToolbox.exe          # 便携版（单文件，直接跑）
@@ -948,7 +949,7 @@ GIF 逐帧播放，帧间隔取文件自带 duration（夹在 140~400ms），窗
 | `closeAction` | `tray` | `tray` 收托盘 / `quit` 直接退出 / `ask` 每次询问 |
 | `hideHint` | true | 第一次收托盘是否弹气泡 |
 | `trayMetrics` | true | 托盘图标是否显示 CPU/内存 |
-| `cacheDir` | 空 | 缓存根目录；空表示 `%LOCALAPPDATA%\WildCodeToolbox\cache` |
+| `cacheDir` | 空 | 缓存根目录；空表示软件目录下的 `cache`（不可写时退回 `%LOCALAPPDATA%\WildCodeToolbox\cache`） |
 
 关闭行为由 `webui\app.py` 的 `Api.close()` 统一处理：读 `app.closeAction`，`tray` 就 `ShowWindow(SW_HIDE)`
 收进托盘并弹一句提示；`quit` 就发 `WM_CLOSE`，1 秒后 `os._exit(0)` 兜底——pywebview 有时把窗口关了
@@ -994,8 +995,9 @@ v3.0 那套 Tk 版的「原地重建」（存 page key → dispose 各页 → �
 CA 根证书和私钥不放在缓存目录，固定在 `%APPDATA%\WildCodeToolbox\ca`：证书已经装进系统信任区，
 跟着缓存目录搬会导致卸载/重装对不上。
 
-缓存根目录默认 `%LOCALAPPDATA%\WildCodeToolbox\cache`，配置项 `app.cacheDir`，设置页常规块能看路径、
-改目录、恢复默认、直接打开。改成别的盘只影响新下载，旧目录里的残留要自己清。
+缓存根目录默认是软件目录下的 `cache`（安装目录不可写时退回 `%LOCALAPPDATA%\WildCodeToolbox\cache`），
+配置项 `app.cacheDir`，设置页常规块能看路径、改目录、恢复默认、直接打开；文件搜索的「索引设置」里也能直接改缓存目录，
+现有 `index.cache` 会跟着搬到新目录。改成别的盘只影响新下载与后续缓存，旧目录里的残留要自己清。
 
 配置目录从 `%APPDATA%\WinToolbox` 迁到 `%APPDATA%\WildCodeToolbox`：模块导入时若新目录没有 config.json，
 就从旧目录复制一份，旧目录保留不动。
@@ -1560,7 +1562,7 @@ Inno 升级只按新清单覆盖，不会主动删掉改名前留下的旧文件
   - 索引：**默认只索引系统盘**，其余固定盘在设置抽屉里按需勾选（五个盘全扫实测 745 万条、约 2.1 GB 内存，所以不再默认全扫）；条目超过 300 万条会停止并提示缩小范围。扫固定磁盘（`GetDriveTypeW == DRIVE_FIXED`），默认跳过每个盘根下的 `$Recycle.Bin`、`System Volume Information`、`Config.Msi`、`$WinREAgent`、`Windows\WinSxS` 和用户在设置抽屉里排除的目录；默认不显示带隐藏 / 系统属性的条目。
     内存里存两份路径缓冲（原始大小写 + 小写，查询直接扫小写那份），外加偏移 / 大小 / 修改时间 / 标志数组。实测 `C:\` 全盘 125 万条首次扫描 44 秒、进程峰值 361 MB、缓存 340 MB；子目录量少的盘快得多。扫描在后台线程进行，期间查询照常返回已索引部分，界面底部每 0.8 秒轮询一次进度，建完自动重跑当前查询。
   - 实时更新：每个盘根一个监听线程阻塞在 `ReadDirectoryChangesW`（递归、64 KB 缓冲），新增 / 删除 / 改名即时写索引（改名整目录走旧前缀墓碑 + 新子树补扫）；`MODIFIED` 不处理，结果落盘前对候选前 200 条现 `os.stat` 刷新大小和修改时间并剔除已经不存在的；事件溢出或一次变动过大（>400 条）改为整盘后台重建。
-  - 缓存：`%APPDATA%\WildCodeToolbox\data\file_search\index.cache`（magic `WCFS1\n` + JSON 头 + 数组 + 路径字节），原子写入；启动时按「盘符 + 排除目录」指纹校验，匹配则直接读缓存并起监听（实测 340 MB 缓存加载约 0.1 秒），缓存文件 mtime 超过 24 小时在后台重建。只在扫描完成和正常退出时落盘，运行期不再定时整份重写；保存直接写 bytearray / array（不另拷两份路径缓冲），加载用 `readinto` 读入预分配缓冲区。
+  - 缓存：跟随全局「缓存目录」设置，放在 `<缓存目录>\file_search\index.cache`，默认是软件目录下的 `cache\file_search\`（不可写时退回 `%LOCALAPPDATA%\WildCodeToolbox\cache\file_search\`）；「索引设置」里可直接更改目录、恢复默认或打开目录，改目录时现有索引文件会搬过去（首次启动也会从旧版 `%APPDATA%\WildCodeToolbox\data\file_search\index.cache` 迁移）。格式为 magic `WCFS1\n` + JSON 头 + 数组 + 路径字节，原子写入；启动时按「盘符 + 排除目录」指纹校验，匹配则直接读缓存并起监听（实测 340 MB 缓存加载约 0.1 秒），缓存文件 mtime 超过 24 小时在后台重建。只在扫描完成和正常退出时落盘，运行期不再定时整份重写；保存直接写 bytearray / array（不另拷两份路径缓冲），加载用 `readinto` 读入预分配缓冲区。
   - 查询：无通配符时用 `bytes.find` 在 C 层扫小写缓冲（按最长词驱动，其余词在行内复核），带 `*` `?` 退回字节正则；空格分词（双引号算整词）全部 AND，`*.ext` 锚定行尾，`ext:` 排除目录，`path:` 只匹配路径，`scope` 按盘符前缀锚定。候选上限 5000 条，返回前按名称 / 路径 / 大小 / 时间排序后取前 200（最大 500）。
   - 界面（`webui/assets/search-view.js` + `app.css` 末尾 `search-mode` 段）：顶部搜索框（160 ms 防抖、Enter 即搜、Esc 清空、↓ 进列表、`Ctrl+F`/`F3` 聚焦）→ 筛选条（全部 / 文件 / 文件夹、扩展名、范围下拉、排序 + 正倒序、显示隐藏）→ 四列表格（名称 / 所在位置 / 大小 / 修改时间，命中词高亮）→ 底部结果统计与索引状态 → 右侧设置抽屉（盘多选、排除目录增删、索引信息与缓存大小、重建索引）。右键菜单：打开、在资源管理器中显示、复制路径；`kind` / 排序 / 显示隐藏改动即时写回配置。样式沿用文件夹组件的无外框深色块，不额外套卡片边。
   - 独立窗：`WildCodeToolbox.exe --app file_search` 走与文件夹相同的 `gui\web_single.py` + `webui\app.py` solo 外壳，标题「文件搜索 · WildCode 工具箱」，品牌位「WildCode 文件搜索」，底部「文件搜索 · 独立组件 · WildCode 工具箱」。
@@ -1623,6 +1625,25 @@ Inno 升级只按新清单覆盖，不会主动删掉改名前留下的旧文件
 - **文件夹转 EPUB**：章节文件夹顶部显示「书名 · N 章」卡片，两个按钮：「开始阅读」直达排序后的第一章，「转成电子书」下载 `/api/ebook` 生成的标准 EPUB（`application/epub+zip`，含 EPUB3 nav 与 NCX 目录、`mimetype` 作为首个未压缩条目、正文 XML 转义与 UTF-8 / GB18030 / UTF-16 自动解码）。中文文件名用 `filename*` 下发，手机下载名如 `神雕侠侣.epub`。限制最多 1000 章、总计 64 MB、单章读取上限 8 MB。
 - **接口**：`GET /api/book?folder=<id>&path=<txt或文件夹路径>` 返回章节列表与当前章索引；`GET /api/ebook?folder=<id>&path=<文件夹路径>` 生成并下载电子书；`/api/list` 响应增加 `book` 字段。
 - **验证**：后端 `_tmp/test_fstation_book.py` 覆盖章节排序（楔子→第一章→第二章→第十章→第二十章→后记）、中文数字解析、`/api/list` 阅读顺序与 `book` 元数据、EPUB 解压 / XML 合法性 / `mimetype` 未压缩且第一项 / 转义 / 排除 readme / 空目录 400 / 路径穿越 400；手机视口 Playwright（390×844 触屏）覆盖电子书卡片、EPUB 下载名与 6 章目录、自动追加第二章、上 / 下一章、返回列表、图片左滑 / 右滑、视频底部控制区不误触、视频上半区左滑切换、PDF 壳内 iframe、zip 不支持卡片、普通 TXT 无章节按钮、1180 宽桌面阅读器，全部通过且 console 无报错。人工看截图后修了三处：章节文件夹按阅读顺序展示、章节正文换行并去重标题、视频左右箭头移到顶部角落避开原生控制条。
+
+## 8.24 文件搜索缓存目录跟随全局设置（v3.13）
+
+- **根因**：全局「缓存目录」设置（`modules/settings.py` 的 `cache_dir()`）早就存在，加速、插件、更新包都跟着走；但 `plugins/file_search/component.py` 的 `cache_path()` 把路径写死在 `%APPDATA%\WildCodeToolbox\data\file_search\index.cache`，所以在设置里把缓存目录改到软件目录后，文件搜索仍继续写 C 盘 AppData。
+- **默认与跟随**：`settings.default_cache_dir()` 优先用软件目录下的 `cache`（安装目录或 `D:\Program Files\...` 不可写时自动退回 `%LOCALAPPDATA%\WildCodeToolbox\cache`）；文件搜索缓存放 `<缓存目录>\file_search\index.cache`，`last_error.txt` 也放在同一目录。`app.cacheDir` 已有显式配置时优先用配置，不可写再回默认。
+- **自动迁移**：`FileSearchManager.sync_cache_location()` 在组件首次启动和每次 `apply()` 时对比缓存路径，把旧 `index.cache` 搬到新目录（跨盘用临时文件 + 原子替换，失败退回复制）；目标目录已有索引时不覆盖，只清旧文件。首次启动会把旧版 `%APPDATA%\WildCodeToolbox\data\file_search\index.cache` 一并迁走。
+- **索引设置入口**：文件搜索设置抽屉「索引状态」下新增「更改目录… / 恢复默认 / 打开目录」三个按钮，继续复用全局 `app.cacheDir`；`webui/app.py` 新增 `search_cache_pick`、`search_cache_reset`、`search_cache_open` 三个动作，返回最新 `search` 状态刷新抽屉里的路径与占用。
+- **卸载与忽略**：`.gitignore` 加 `/cache/`，避免源码运行生成的默认缓存进仓库；安装器 `[UninstallDelete]` 增加 `{app}\cache`，卸载时清掉默认缓存目录（用户改到别处的缓存不碰）。
+- **验证**：`_tmp/test_file_search_cache_dir.py` 覆盖旧 AppData 缓存迁到新目录、换目录后现有索引跟着搬、目标已有新索引时不覆盖；临时配置下验证 `settings.cache_dir()` 默认返回仓库 `cache`、显式配置优先、清空配置回默认。源码运行 Playwright（1168×720）打开 `?widget=file_search`：抽屉显示 `缓存位置：D:\Program Files\WildCodeToolbox\cache\file_search\index.cache`、占用 387 MB，三个按钮齐全，无横向溢出、无 console 报错；本机实测旧 `%APPDATA%\WildCodeToolbox\data\file_search\index.cache`（405,486,324 字节）已迁到 D 盘软件目录缓存并删除旧文件。安装 3.13.0.0 后再次打开文件搜索：标题显示 v3.13.0.0，状态为已索引 1,387,715 项、缓存位置仍在 `D:\Program Files\WildCodeToolbox\cache\file_search\index.cache`、占用 387 MB。
+
+### v3.13.0.0 发版记录
+
+| 产物 | 字节 | sha256 |
+| --- | --- | --- |
+| `dist\WildCodeToolbox-Setup-3.13.0.0.exe`（安装包） | 31580696 | `55d3d6112cadba13151e208cbfcafa45e3b2b9dcc34321bc3d9fe8797113c325` |
+| `dist\WildCodeToolbox.exe`（便携版） | 42251576 | `33035d0882b7105e5ab40a2587f5630aace3b653927ffdb22c8a2d3e037d44e2` |
+| `dist\WildCodeToolbox\WildCodeToolbox.exe`（目录版） | 8935536 | `5d8765f1379053a730d013ff4a3d8681f68954f58cba4e770b94531885493ac7` |
+
+这三个都盖了 `CN=WildCode` 签名，`FileVersion` 3.13.0.0。文件搜索索引缓存改为跟随全局缓存目录，默认软件目录下的 `cache\file_search\`，旧 AppData 缓存自动迁移，索引设置里可选目录 / 恢复默认 / 打开目录。已静默覆盖安装到 `D:\Program Files\WildCodeToolbox`。发布地址：<https://github.com/KBrown102/wildcode-toolbox/releases/tag/v3.13.0.0>。
 
 ### v3.12.0.1 发版记录
 

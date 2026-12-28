@@ -83,3 +83,4 @@ Root: HKCU; Subkey: "Software\Classes\Directory\shell\WildCodeShred"; Flags: uni
 [UninstallDelete]
 ; 只清程序目录里 Inno 没记录到的残留，配置目录 %APPDATA%\WildCodeToolbox 保留
 Type: filesandordirs; Name: "{app}\logs"
+Type: filesandordirs; Name: "{app}\cache"

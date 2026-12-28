@@ -1201,6 +1201,32 @@ class Api(object):
             return {"ok": True, "values": values, "search": state, "message": note}
         if action == "search_pick":
             return self._pick_folder()
+        if action == "search_cache_pick":
+            picked = self.pick_dir()
+            if not picked.get("ok"):
+                return picked
+            if not picked.get("path"):
+                return {"ok": True, "canceled": True}
+            manager.sync_cache_location()
+            values = current_values()
+            return {"ok": True, "path": picked.get("path"), "search": manager.state(values),
+                    "message": "缓存目录已改为：%s" % picked.get("path")}
+        if action == "search_cache_reset":
+            if not settings.save_app(cacheDir=""):
+                return {"ok": False, "reason": "配置写不进去"}
+            manager.sync_cache_location()
+            values = current_values()
+            path = settings.cache_dir()
+            return {"ok": True, "path": path, "search": manager.state(values),
+                    "message": "缓存目录已恢复默认：%s" % path}
+        if action == "search_cache_open":
+            root = manager.cache_root()
+            try:
+                os.makedirs(root, exist_ok=True)
+                os.startfile(root)  # noqa: S606 - 用户自己的缓存目录
+            except OSError as exc:
+                return {"ok": False, "reason": "打不开缓存目录：%s" % exc}
+            return {"ok": True, "path": root}
         return {"ok": False, "reason": "不认识的动作：%s" % action}
 
     def _share_snapshot(self, manager):

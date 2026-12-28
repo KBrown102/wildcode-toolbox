@@ -626,6 +626,11 @@
         <div class="fs-dtitle">索引状态</div>
         <div class="fs-dinfo">${infoLines.map(line => `<div>${esc(line)}</div>`).join('')}</div>
         <div class="fs-dinfo dim" title="${esc(index.cachePath || '')}">缓存位置：${esc(index.cachePath || '—')}</div>
+        <div class="fs-cache-actions">
+          <button class="fs-mini" id="fs-cache-pick">更改目录…</button>
+          <button class="fs-mini" id="fs-cache-reset">恢复默认</button>
+          <button class="fs-mini" id="fs-cache-open">打开目录</button>
+        </div>
         <button class="fs-mini" id="fs-rebuild">重建索引</button>
       </div>`;
 
@@ -678,6 +683,50 @@
         const next = excludes.concat([path]);
         state.values.excludeDirs = next;
         saveSearch({ excludeDirs: next }, '已添加排除目录，正在重建索引');
+      });
+    }
+    const cachePick = $('#fs-cache-pick');
+    if (cachePick) {
+      cachePick.addEventListener('click', async () => {
+        try {
+          const data = await call('search_cache_pick', {});
+          if (!data || !data.ok) {
+            toast((data && data.reason) || '更改缓存目录失败', true);
+            return;
+          }
+          if (data.canceled) return;
+          if (data.search) applyIndexState(data.search);
+          toast(data.message || '缓存目录已更新');
+        } catch (err) {
+          toast('更改缓存目录失败：' + (err.message || err), true);
+        }
+      });
+    }
+    const cacheReset = $('#fs-cache-reset');
+    if (cacheReset) {
+      cacheReset.addEventListener('click', async () => {
+        try {
+          const data = await call('search_cache_reset', {});
+          if (!data || !data.ok) {
+            toast((data && data.reason) || '恢复默认失败', true);
+            return;
+          }
+          if (data.search) applyIndexState(data.search);
+          toast(data.message || '已恢复默认缓存目录');
+        } catch (err) {
+          toast('恢复默认失败：' + (err.message || err), true);
+        }
+      });
+    }
+    const cacheOpen = $('#fs-cache-open');
+    if (cacheOpen) {
+      cacheOpen.addEventListener('click', async () => {
+        try {
+          const data = await call('search_cache_open', {});
+          if (data && !data.ok) toast(data.reason || '打开失败', true);
+        } catch (err) {
+          toast('打开失败：' + (err.message || err), true);
+        }
       });
     }
     const rebuildBtn = $('#fs-rebuild');

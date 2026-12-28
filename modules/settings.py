@@ -16,7 +16,8 @@ LOCALAPPDATA = os.environ.get("LOCALAPPDATA", os.path.expanduser("~"))
 
 CONFIG_DIR = os.path.join(APPDATA, APP_DIR_NAME)
 CONFIG_PATH = os.path.join(CONFIG_DIR, "config.json")
-DEFAULT_CACHE_DIR = os.path.join(LOCALAPPDATA, APP_DIR_NAME, "cache")
+FALLBACK_CACHE_DIR = os.path.join(LOCALAPPDATA, APP_DIR_NAME, "cache")
+DEFAULT_CACHE_DIR = FALLBACK_CACHE_DIR
 
 # 组件插件注册进来的默认值：插件自带 defaults，宿主不再为每个组件写死
 _EXTRA_DEFAULTS = {}
@@ -37,22 +38,52 @@ def _migrate_old_config():
         pass
 
 
+def _dir_writable(path):
+    """目录存在（或能创建）且能落一个临时文件。Program Files 这类目录非管理员时会失败。"""
+    if not path:
+        return False
+    try:
+        os.makedirs(path, exist_ok=True)
+        probe = os.path.join(path, ".write-test-%s" % os.getpid())
+        with open(probe, "w", encoding="utf-8") as handle:
+            handle.write("")
+        os.remove(probe)
+        return True
+    except OSError:
+        return False
+
+
+def default_cache_dir():
+    """默认缓存目录：优先放软件目录下的 cache；目录不可写时退回 %LOCALAPPDATA%。"""
+    software = ""
+    try:
+        from modules import paths
+        software = os.path.join(paths.project_dir(), "cache")
+    except Exception:  # noqa: BLE001
+        try:
+            software = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "cache")
+        except Exception:  # noqa: BLE001
+            software = ""
+    if _dir_writable(software):
+        return software
+    try:
+        os.makedirs(FALLBACK_CACHE_DIR, exist_ok=True)
+    except OSError:
+        pass
+    return FALLBACK_CACHE_DIR
+
+
 def cache_dir():
-    """缓存目录：默认 %LOCALAPPDATA%\\WildCodeToolbox\\cache，可在设置里改。"""
+    """缓存目录：默认软件目录下的 cache，可在设置里改；不可写时退回 %LOCALAPPDATA%。"""
     try:
         path = (load_config().get("app") or {}).get("cacheDir") or ""
     except Exception:  # noqa: BLE001
         path = ""
-    path = path.strip() or DEFAULT_CACHE_DIR
-    try:
-        os.makedirs(path, exist_ok=True)
-    except OSError:
-        path = DEFAULT_CACHE_DIR
-        try:
-            os.makedirs(path, exist_ok=True)
-        except OSError:
-            pass
-    return path
+    path = path.strip()
+    if path and _dir_writable(path):
+        return path
+    # 没配置或配置的目录不可写（磁盘拔了、权限不够）时回到默认：软件目录 cache → %LOCALAPPDATA%。
+    return default_cache_dir()
 
 
 _migrate_old_config()
