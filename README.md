@@ -11,7 +11,7 @@
 
 ### 安装版（推荐）
 
-下载 [最新 Release](https://github.com/KBrown102/wildcode-toolbox/releases/latest) 里的 `WildCodeToolbox-Setup-<版本>.exe`，按向导安装。默认装在 `Program Files\WildCodeToolbox`，支持开始菜单 / 桌面快捷方式和控制面板卸载；配置与便签数据留在 `%APPDATA%\WildCodeToolbox`，覆盖安装不丢。安装版内置自动更新，启动后会按间隔静默检查 GitHub Releases。
+下载 [最新 Release](https://github.com/KBrown102/wildcode-toolbox/releases/latest) 或官网里的安装包（官网与自动更新优先走国内 OSS 镜像），按向导安装。默认装在 `Program Files\WildCodeToolbox`，支持开始菜单 / 桌面快捷方式和控制面板卸载；配置与便签数据留在 `%APPDATA%\WildCodeToolbox`，覆盖安装不丢。安装版内置自动更新，启动后会按间隔静默检查 GitHub Releases。
 
 ### 源码运行
 
@@ -105,6 +105,7 @@ py -3.12 tools\build_installer.py             # 安装包 dist\WildCodeToolbox-S
 - 版本号单点在 `modules/appinfo.py`，改版本用 `py -3.12 tools\bump_version.py x.y.z`（同步 `tools/version_info.txt`）。
 - 不要绕过 `tools\build_exe.py` 手敲 PyInstaller：插件目录、`webui` 静态资源与 pywebview 的 hidden-import 都必须由打包脚本带入。
 - 发版后四处保持同版：Git 标签 / Release 资产（Setup、便携版、`SHA256SUMS-<版本>.txt`）→ 官网页版本与下载链接 → 主页卡片 → README / 发布说明。官网与本仓库通过 `site/index.html` 的版本号和工作流 `check-site-release.yml` 互相校验。
+- 国内 OSS 镜像：每次发版把 Setup 与便携版按同名文件上传到 `wildcode-img` 桶的 `downloads/toolbox/` 并设公共读；自动更新会先走镜像，镜像没有这个版本时自动回退 GitHub。
 - 自检：`py -3.12 selftest.py`；界面与更新等冒烟脚本在 `tools\verify\`。
 
 ## 免责声明
