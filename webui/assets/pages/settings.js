@@ -322,6 +322,20 @@
     bindVideoRow();
   }
 
+  function bindFamily() {
+    const links = {
+      'set-family-wallpaper': 'https://wallpaper.wildcode.cn',
+      'set-family-organizer': 'https://organizer.wildcode.cn',
+      'set-family-leadradar': 'https://leadradar.wildcode.cn',
+      'set-family-home': 'https://wildcode.cn',
+      'set-family-github': 'https://github.com/KBrown102/wildcode-toolbox',
+    };
+    Object.keys(links).forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener('click', () => rpc('open_url', links[id]));
+    });
+  }
+
   function bindUpdate() {
     $('#set-site').addEventListener('click', () => {
       rpc('open_url', 'https://toolbox.wildcode.cn');
@@ -504,6 +518,7 @@
   function mount() {
     bindAppearance();
     bindUpdate();
+    bindFamily();
     bindGeneral();
   }
 
