@@ -498,12 +498,12 @@ function browseShellHtml({ folderId, folderName, relPath, data, loading }) {
   let extraActions = '';
   if (data) {
     if (data.upload_hint) {
-      extraActions += `<button class="icon-btn" id="browse-upload" type="button" aria-label="上传到此文件夹" title="上传到此文件夹">${icon('upload')}</button>`;
+      extraActions += `<button class="icon-btn upload-label-btn" id="browse-upload" type="button" aria-label="上传到此文件夹" title="上传到此文件夹">${icon('upload')}<span>上传</span></button>`;
     }
     if (data.can_mkdir) {
       extraActions += `<button class="icon-btn" id="browse-mkdir" type="button" aria-label="新建文件夹" title="新建文件夹">${icon('folder-plus')}</button>`;
     }
-    if (data.can_zip !== false) {
+    if (data.can_zip !== false && !isTouchShell()) {
       extraActions += `<button class="icon-btn" id="browse-zip" type="button" aria-label="打包下载当前文件夹" title="打包下载当前文件夹">${icon('archive')}</button>`;
     }
   }
@@ -526,7 +526,7 @@ function bindBrowseStatic(folderId, relPath) {
 }
 
 function isTouchShell() {
-  return window.innerWidth <= 760 || window.matchMedia('(pointer: coarse)').matches;
+  return window.matchMedia('(pointer: coarse)').matches || (window.innerWidth <= 760 && navigator.maxTouchPoints > 0);
 }
 
 function triggerBrowserDownload(url) {
