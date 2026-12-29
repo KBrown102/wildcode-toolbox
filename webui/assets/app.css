@@ -235,7 +235,7 @@ html, body {
   font-size: 13px;
 }
 .wctl button:hover { background: rgba(255, 255, 255, .10); color: #fff; }
-.wctl button.close:hover { background: #c2333b; color: #fff; }
+.wctl button.close:hover { background: #c42b1c; color: #fff; }
 
 /* ---------------------------------------------------------------- 导航 */
 .side {

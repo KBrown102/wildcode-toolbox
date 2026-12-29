@@ -26,7 +26,8 @@ class TrayIcon:
     """系统托盘图标。"""
 
     def __init__(self, root=None, tooltip="WildCodeToolbox", actions=None,
-                 checkers=None, extra_menus=None, dispatcher=None, sections=None):
+                 checkers=None, extra_menus=None, dispatcher=None, sections=None,
+                 menu_items=None):
         self.root = root
         self.tooltip = tooltip
         self.actions = actions or {}
@@ -42,6 +43,11 @@ class TrayIcon:
         #       {"label": "文件夹", "action": fn},
         #   ]}
         self.sections = list(sections or [])
+        # menu_items: 完整菜单描述，按 WildCode 统一顺序从上到下排列。
+        #   动作项：{"label": "...", "action": "show", "checked": "metrics"}
+        #   分组项：{"section": {"label": "小组件", "items": [...]}}
+        #   分隔线：{"type": "separator"}
+        self.menu_items = list(menu_items or [])
         # dispatcher: 回调怎么切回界面线程。Tk 版不传（走 root.after），
         # WebView2 外壳传一个直调（托盘动作里只碰 Win32 与后台模块）。
         self.dispatcher = dispatcher
@@ -69,29 +75,32 @@ class TrayIcon:
         if not self.available:
             return False
         try:
-            items = [
-                MenuItem("显示主窗口", self._dispatch("show"), default=True),
-                MenuItem("隐藏到托盘", self._dispatch("hide")),
-                Menu.SEPARATOR,
-                MenuItem(
-                    "显示 CPU/内存占用",
-                    self._dispatch("metrics"),
-                    checked=self._checker("metrics"),
-                ),
-                MenuItem(
-                    "开机自启",
-                    self._dispatch("autostart"),
-                    checked=self._checker("autostart"),
-                ),
-                Menu.SEPARATOR,
-                MenuItem("内存清理", self._dispatch("memory")),
-            ]
-            for label, action_name in self.extra_menus:
-                items.append(MenuItem(label, self._dispatch(action_name)))
-            for section in self.sections:
-                items.append(self._build_section(section))
-            items.append(Menu.SEPARATOR)
-            items.append(MenuItem("退出程序", self._dispatch("exit")))
+            if self.menu_items:
+                items = [self._build_entry(entry) for entry in self.menu_items]
+            else:
+                items = [
+                    MenuItem("显示主窗口", self._dispatch("show"), default=True),
+                    MenuItem("隐藏到托盘", self._dispatch("hide")),
+                    Menu.SEPARATOR,
+                    MenuItem(
+                        "显示 CPU/内存占用",
+                        self._dispatch("metrics"),
+                        checked=self._checker("metrics"),
+                    ),
+                    MenuItem(
+                        "开机自启",
+                        self._dispatch("autostart"),
+                        checked=self._checker("autostart"),
+                    ),
+                    Menu.SEPARATOR,
+                    MenuItem("内存清理", self._dispatch("memory")),
+                ]
+                for label, action_name in self.extra_menus:
+                    items.append(MenuItem(label, self._dispatch(action_name)))
+                for section in self.sections:
+                    items.append(self._build_section(section))
+                items.append(Menu.SEPARATOR)
+                items.append(MenuItem("退出程序", self._dispatch("exit")))
             menu = Menu(*items)
             self.icon = pystray.Icon("WildCodeToolbox", self._image, self.tooltip, menu)
             self.icon.run_detached()
@@ -102,22 +111,25 @@ class TrayIcon:
             self.icon = None
             return False
 
+    def _build_entry(self, entry):
+        if entry is Menu.SEPARATOR or entry.get("type") == "separator":
+            return Menu.SEPARATOR
+        if entry.get("section") is not None:
+            return self._build_section(entry["section"])
+        if entry.get("items") is not None:
+            return self._build_section(entry)
+        kwargs = {}
+        if entry.get("checked"):
+            kwargs["checked"] = self._checker(entry["checked"])
+        if entry.get("default"):
+            kwargs["default"] = True
+        return MenuItem(entry.get("label") or "", self._dispatch(entry.get("action") or ""), **kwargs)
+
     def _build_section(self, spec):
         """把分组描述折成 pystray 的嵌套菜单（MenuItem 的 action 传 Menu 就是子菜单）。"""
         children = []
         for item in spec.get("items") or []:
-            if item.get("items") is not None:
-                children.append(self._build_section(item))
-                continue
-            action = item.get("action")
-            if action is None:
-                continue
-            kwargs = {}
-            checked = item.get("checked")
-            if checked is not None:
-                kwargs["checked"] = lambda _item=None, _fn=checked: bool(_fn())
-            menu_item = MenuItem(item.get("label") or "", action, **kwargs)
-            children.append(menu_item)
+            children.append(self._build_entry(item))
         return MenuItem(spec.get("label") or "", Menu(*children))
 
     def _dispatch(self, name):

@@ -161,9 +161,34 @@ function openWidget(id) {
   if (window.WTDetail) window.WTDetail.open(id);
 }
 
+/* 托盘「检查更新」发现新版时，打开设置页并滚到更新区 */
+function openSettings(section) {
+  switchPage('settings');
+  let tries = 0;
+  const tick = () => {
+    tries += 1;
+    const page = document.getElementById('page-settings');
+    if (page && !page.hidden && PAGES_READY.settings) {
+      const target = section === 'update'
+        ? document.getElementById('set-update-panel')
+        : page;
+      if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
+    if (tries < 40) setTimeout(tick, 50);
+  };
+  setTimeout(tick, 60);
+}
+
+/* 托盘改了自启 / 关窗收托盘后，让已打开的设置页重读配置 */
+function reloadSettings() {
+  const module = PAGES_READY.settings;
+  if (module && module.onShow) module.onShow();
+}
+
 window.WT = { $, $all, esc, fmtBytes, fmtPercent, toast, rpc, confirm: confirmBox,
               menu: showMenu, THEMES: FALLBACK_THEMES, applyLook, applyBackground,
-              setThemePacks, openWidget,
+              setThemePacks, openWidget, openSettings, reloadSettings,
               video: { set: setVideoPrefs, state: () => Object.assign({}, videoPrefs),
                        on: onVideoChange },
               reloadWidgets: flag => loadWidgets(flag !== false) };

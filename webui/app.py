@@ -2477,11 +2477,91 @@ def start_tray():
         except Exception:  # noqa: BLE001
             pass
 
-    def toggle_autostart():
+    def close_action():
         try:
-            autostart.set_enabled(not autostart.is_enabled())
+            return (settings.load_config().get("app") or {}).get("closeAction") or "tray"
+        except Exception:  # noqa: BLE001
+            return "tray"
+
+    def tray_metrics_on():
+        try:
+            return bool((settings.load_config().get("app") or {}).get("trayMetrics", True))
+        except Exception:  # noqa: BLE001
+            return True
+
+    def refresh_settings_ui(message=""):
+        """托盘改了设置后，让已打开的设置页同步刷新并提示一句。"""
+        win = getattr(_API, "window", None) if _API is not None else None
+        if win is None:
+            return
+        script = ["(function(){try{if(window.WT){"]
+        script.append("if(window.WT.reloadSettings)window.WT.reloadSettings();")
+        if message:
+            script.append("if(window.WT.toast)window.WT.toast(%s);" % json.dumps(message))
+        script.append("}}catch(e){}})()")
+        try:
+            win.evaluate_js("".join(script))
         except Exception:  # noqa: BLE001
             pass
+
+    def toggle_metrics():
+        next_on = not tray_metrics_on()
+        try:
+            settings.save_app(trayMetrics=next_on)
+        except Exception:  # noqa: BLE001
+            pass
+        refresh_settings_ui("托盘 CPU/内存显示已%s" % ("开启" if next_on else "关闭"))
+
+    def toggle_autostart():
+        try:
+            next_on = not autostart.is_enabled()
+            ok = autostart.set_enabled(next_on)
+            if ok:
+                refresh_settings_ui("开机自启已%s" % ("开启" if next_on else "关闭"))
+        except Exception:  # noqa: BLE001
+            pass
+
+    def toggle_close_to_tray():
+        next_action = "quit" if close_action() == "tray" else "tray"
+        try:
+            settings.save_app(closeAction=next_action)
+        except Exception:  # noqa: BLE001
+            pass
+        refresh_settings_ui("关闭窗口时收进托盘已%s" % ("开启" if next_action == "tray" else "关闭"))
+
+    def check_update():
+        tray_ref = tray
+
+        def work():
+            try:
+                if tray_ref is not None:
+                    tray_ref.notify("正在检查更新…", WINDOW_TITLE)
+                if _API is None:
+                    return
+                state = _API.update_check()
+                if state.get("hasUpdate"):
+                    if tray_ref is not None:
+                        tray_ref.notify("发现新版本 %s" % (state.get("version") or ""), WINDOW_TITLE)
+                    try:
+                        main_window.show_window(_window_hwnd())
+                    except Exception:  # noqa: BLE001
+                        pass
+                    win = getattr(_API, "window", None)
+                    if win is not None:
+                        win.evaluate_js(
+                            "(function(){try{if(window.WT&&window.WT.openSettings)"
+                            "window.WT.openSettings('update');}catch(e){}})()"
+                        )
+                else:
+                    headline = state.get("headline") or "已经是最新版本"
+                    detail = state.get("detail") or ""
+                    if tray_ref is not None:
+                        tray_ref.notify(detail or headline, WINDOW_TITLE)
+            except Exception as exc:  # noqa: BLE001
+                if tray_ref is not None:
+                    tray_ref.notify("检查更新失败：%s" % exc, WINDOW_TITLE)
+
+        threading.Thread(target=work, daemon=True).start()
 
     # ---- 托盘里的「小组件」子菜单
     def safe_call(fn):
@@ -2569,14 +2649,31 @@ def start_tray():
         return {"label": "小组件", "items": items}
 
     widget_section = build_widget_section()
+    menu_items = [
+        {"label": "显示主窗口", "action": "show", "default": True},
+        {"type": "separator"},
+        {"label": "显示 CPU/内存占用", "action": "metrics", "checked": "metrics"},
+        {"label": "内存清理", "action": "memory"},
+        {"section": widget_section},
+        {"type": "separator"},
+        {"label": "开机自启", "action": "autostart", "checked": "autostart"},
+        {"label": "关闭窗口时收进托盘", "action": "close_to_tray", "checked": "close_to_tray"},
+        {"label": "检查更新", "action": "update"},
+        {"type": "separator"},
+        {"label": "退出程序", "action": "exit"},
+    ]
     try:
         tray = TrayIcon(
             tooltip=WINDOW_TITLE,
             actions={"show": show, "hide": hide, "exit": quit_app,
-                     "memory": clean_memory, "metrics": lambda: None,
-                     "autostart": toggle_autostart},
-            checkers={"autostart": autostart.is_enabled},
-            sections=[widget_section],
+                     "memory": clean_memory, "metrics": toggle_metrics,
+                     "autostart": toggle_autostart,
+                     "close_to_tray": toggle_close_to_tray,
+                     "update": check_update},
+            checkers={"autostart": autostart.is_enabled,
+                      "metrics": tray_metrics_on,
+                      "close_to_tray": lambda: close_action() == "tray"},
+            menu_items=menu_items,
             dispatcher=lambda callback: callback(),
         )
         tray.start()

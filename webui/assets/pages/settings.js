@@ -210,7 +210,7 @@
         const result = await rpc('settings_set', 'closeAction', node.value);
         if (!result.ok) { toast(result.reason || '保存失败', true); return; }
         conf.closeAction = node.value;
-        toast('关闭行为已保存（当前外壳还没接托盘，暂时只记配置）');
+        toast('关闭行为已保存');
       });
     });
   }
@@ -219,6 +219,8 @@
     try {
       const data = await rpc('settings_get');
       paintData(data);
+      const update = await rpc('update_state').catch(() => null);
+      if (update) paintUpdate(update);
     } catch (err) {
       toast('读取设置失败：' + (err.message || err), true);
     }
@@ -364,6 +366,18 @@
     $('#set-download').addEventListener('click', downloadAndInstall);
   }
 
+  function paintUpdate(state) {
+    if (!state) return;
+    lastVersion = state.version || '';
+    $('#set-headline').textContent = state.headline || '还没检查';
+    $('#set-detail').textContent = state.detail || '';
+    $('#set-notes').textContent = state.notes || '';
+    $('#set-last').textContent = '上次检查：' + (state.last || '—');
+    $('#set-download').disabled = !state.downloadable;
+    $('#set-skip').disabled = !state.skippable;
+    if (state.downloadable) $('#set-dl-status').textContent = '点「下载并安装」会自动下载、校验，再调起安装程序。';
+  }
+
   async function checkNow() {
     const button = $('#set-check');
     button.disabled = true;
@@ -374,14 +388,7 @@
     $('#set-skip').disabled = true;
     try {
       const state = await rpc('update_check');
-      lastVersion = state.version || '';
-      $('#set-headline').textContent = state.headline;
-      $('#set-detail').textContent = state.detail || '';
-      $('#set-notes').textContent = state.notes || '';
-      $('#set-last').textContent = '上次检查：' + state.last;
-      $('#set-download').disabled = !state.downloadable;
-      $('#set-skip').disabled = !state.skippable;
-      if (state.downloadable) $('#set-dl-status').textContent = '点「下载并安装」会自动下载、校验，再调起安装程序。';
+      paintUpdate(state);
     } catch (err) {
       $('#set-headline').textContent = '检查失败';
       $('#set-detail').textContent = String(err.message || err);
