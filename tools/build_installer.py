@@ -4,7 +4,7 @@
 前置：先 `python tools\\build_exe.py --mode onedir` 产出 dist\\WildCodeToolbox\\
     python tools\\build_installer.py
 
-产物：dist\\WildCodeToolbox-Setup-<版本>.exe（默认装到 Program Files，带开始菜单、
+产物：dist\\WildCode-Toolbox-Setup-<版本>.exe（默认装到 Program Files，带开始菜单、
 可选桌面图标、控制面板卸载项；用户配置在 %APPDATA%\\WildCodeToolbox，卸载不删）。
 
 需要 Inno Setup 6 的 ISCC.exe：脚本会依次找
@@ -73,7 +73,7 @@ def main():
         print("打包安装包失败，退出码 %d" % code)
         return code
 
-    target = os.path.join(ROOT, "dist", "WildCodeToolbox-Setup-%s.exe" % version)
+    target = os.path.join(ROOT, "dist", "WildCode-Toolbox-Setup-%s.exe" % version)
     if not os.path.isfile(target):
         print("没找到安装包：%s" % target)
         return 1

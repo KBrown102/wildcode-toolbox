@@ -3,7 +3,7 @@
 一个 **Python 3 内核 + WebView2 界面** 的 Windows 桌面工具箱：内存清理、磁盘垃圾清理、进程管理、应用卸载、开机启动项管理、右键文件粉碎，外加八个组件插件（后台低空间预警、项目便签、GitHub / Steam 加速、文件站、文件夹、文件搜索、文件粉碎）。
 
 - 官网与下载：<https://toolbox.wildcode.cn>
-- 当前版本：**v3.16.0.1**（Windows 10 / 11 x64 为主；安装版、便携版、目录版）
+- 当前版本：**v3.17.0.0**（Windows 10 / 11 x64 为主；安装版、便携版、目录版）
 - 许可：源码公开可见，商用与二次分发需 WildCode 书面许可，见 [LICENSE](LICENSE)
 - 完整版本演进、实现细节与历史踩坑记录见 [docs/CHANGELOG.md](docs/CHANGELOG.md)
 
@@ -99,13 +99,13 @@ docs/CHANGELOG.md       版本历史、设计取舍与踩坑记录
 Get-Process WildCodeToolbox -ErrorAction SilentlyContinue | Stop-Process -Force
 py -3.12 -m pip install pyinstaller
 py -3.12 tools\build_exe.py --mode both       # 便携版 dist\WildCodeToolbox.exe + 目录版 dist\WildCodeToolbox\
-py -3.12 tools\build_installer.py             # 安装包 dist\WildCodeToolbox-Setup-<版本>.exe
+py -3.12 tools\build_installer.py             # 安装包 dist\WildCode-Toolbox-Setup-<版本>.exe
 ```
 
 - 版本号单点在 `modules/appinfo.py`，改版本用 `py -3.12 tools\bump_version.py x.y.z`（同步 `tools/version_info.txt`）。
 - 不要绕过 `tools\build_exe.py` 手敲 PyInstaller：插件目录、`webui` 静态资源与 pywebview 的 hidden-import 都必须由打包脚本带入。
 - 发版后四处保持同版：Git 标签 / Release 资产（Setup、便携版、`SHA256SUMS-<版本>.txt`）→ 官网页版本与下载链接 → 主页卡片 → README / 发布说明。官网与本仓库通过 `site/index.html` 的版本号和工作流 `check-site-release.yml` 互相校验。
-- 国内 OSS 镜像：每次发版把 Setup 与便携版按同名文件上传到 `wildcode-img` 桶的 `downloads/toolbox/` 并设公共读；自动更新会先走镜像，镜像没有这个版本时自动回退 GitHub。
+- 国内 OSS 镜像：每次发版把安装包、便携版和 `SHA256SUMS-<版本>.txt` 同名上传到 `wildcode-downloads` 桶的 `toolbox/` 并设公共读；自动更新会先走镜像，镜像没有这个版本时自动回退 GitHub。
 - 自检：`py -3.12 selftest.py`；界面与更新等冒烟脚本在 `tools\verify\`。
 
 ## 免责声明

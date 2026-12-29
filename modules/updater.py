@@ -47,7 +47,7 @@ DOWNLOAD_TIMEOUT = 60
 DOWNLOAD_RETRIES = 4
 RETRY_BACKOFF = 0.8
 # 国内下载镜像：安装包与便携版都按同名文件放 OSS downloads/toolbox/；404 时自动回退 GitHub
-DOWNLOAD_MIRROR = "https://wildcode-img.oss-cn-chengdu.aliyuncs.com/downloads/toolbox/%s"
+DOWNLOAD_MIRROR = "https://wildcode-downloads.oss-cn-chengdu.aliyuncs.com/toolbox/%s"
 
 
 # ---------------------------------------------------------------- 版本

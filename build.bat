@@ -89,7 +89,7 @@ if errorlevel 1 (
     echo        winget install --id JRSoftware.InnoSetup -e
     echo        便携版与目录版已经打好，上面两个 exe 可直接用
 ) else (
-    echo [完成] 安装包在 dist 目录，名字是 WildCodeToolbox-Setup-版本号.exe
+    echo [完成] 安装包在 dist 目录，名字是 WildCode-Toolbox-Setup-版本号.exe
 )
 
 echo [5/5] 打包结束
