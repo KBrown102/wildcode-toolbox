@@ -2,7 +2,7 @@
 """一键打包。
 
 两种产物：
-    --mode portable   dist\\WildCodeToolbox.exe                单文件便携版（发给别人直接跑）
+    --mode portable   dist\\WildCode-Toolbox-<版本>-portable.exe  单文件便携版（发给别人直接跑）
     --mode onedir     dist\\WildCodeToolbox\\WildCodeToolbox.exe  目录版（安装包的原料，启动快，不怕清理临时目录）
     --mode both       两种都打（默认）
 
@@ -91,8 +91,18 @@ def build(mode):
     if code != 0:
         print("[失败] %s 打包退出码 %d" % (mode, code))
         return code
-    target = (os.path.join(ROOT, "dist", "WildCodeToolbox.exe") if mode == "portable"
-              else os.path.join(ROOT, "dist", "WildCodeToolbox", "WildCodeToolbox.exe"))
+    if mode == "portable":
+        if ROOT not in sys.path:
+            sys.path.insert(0, ROOT)
+        from modules import appinfo
+        built = os.path.join(ROOT, "dist", "WildCodeToolbox.exe")
+        target = os.path.join(ROOT, "dist", "WildCode-Toolbox-%s-portable.exe" % appinfo.__version__)
+        if not os.path.isfile(built):
+            print("[失败] 没找到产物：%s" % built)
+            return 1
+        os.replace(built, target)
+    else:
+        target = os.path.join(ROOT, "dist", "WildCodeToolbox", "WildCodeToolbox.exe")
     if not os.path.isfile(target):
         print("[失败] 没找到产物：%s" % target)
         return 1
