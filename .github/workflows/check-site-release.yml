@@ -1,0 +1,43 @@
+name: Check site matches latest release
+
+on:
+  push:
+    paths:
+      - "site/index.html"
+      - ".github/workflows/check-site-release.yml"
+  release:
+    types: [published]
+  schedule:
+    - cron: "20 1 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compare site/index.html with latest release tag
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const { owner, repo } = context.repo;
+            const { data: rel } = await github.rest.repos.getLatestRelease({ owner, repo });
+            const tag = rel.tag_name;
+            const html = fs.readFileSync('site/index.html', 'utf8');
+            const problems = [];
+            if (!html.includes(`releases/download/${tag}/`)) {
+              problems.push(`site/index.html 的下载链接没有使用最新 Release ${tag}`);
+            }
+            const hits = html.split(tag).length - 1;
+            if (hits < 3) {
+              problems.push(`site/index.html 只在 ${hits} 处出现 ${tag}，版本号可能没有同步完整`);
+            }
+            if (problems.length) {
+              core.setFailed(`官网与最新 Release 不一致：\n- ${problems.join('\n- ')}\n请更新 site/index.html 并推送到 main。`);
+              return;
+            }
+            core.info(`site/index.html 已对齐最新 Release ${tag}（${hits} 处）`);
