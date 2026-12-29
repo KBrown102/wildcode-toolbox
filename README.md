@@ -3,7 +3,7 @@
 一个 **Python 3 内核 + WebView2 界面** 的 Windows 桌面工具箱：内存清理、磁盘垃圾清理、进程管理、应用卸载、开机启动项管理、右键文件粉碎，外加八个组件插件（后台低空间预警、项目便签、GitHub / Steam 加速、文件站、文件夹、文件搜索、文件粉碎）。
 
 - 官网与下载：<https://toolbox.wildcode.cn>
-- 当前版本：**v3.16.0.0**（Windows 10 / 11 x64 为主；安装版、便携版、目录版）
+- 当前版本：**v3.16.0.1**（Windows 10 / 11 x64 为主；安装版、便携版、目录版）
 - 许可：源码公开可见，商用与二次分发需 WildCode 书面许可，见 [LICENSE](LICENSE)
 - 完整版本演进、实现细节与历史踩坑记录见 [docs/CHANGELOG.md](docs/CHANGELOG.md)
 

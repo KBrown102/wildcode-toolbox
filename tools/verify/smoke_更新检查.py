@@ -9,6 +9,7 @@ import hashlib
 import json
 import os
 import shutil
+import socket
 import sys
 import tempfile
 import threading
@@ -59,6 +60,7 @@ class Handler(BaseHTTPRequestHandler):
     payload = {}
     file_path = ""
     fail_http = 0
+    cut_once = False
 
     def log_message(self, *_args):
         pass
@@ -80,6 +82,19 @@ class Handler(BaseHTTPRequestHandler):
         if self.path.startswith("/download/"):
             with open(Handler.file_path, "rb") as handle:
                 data = handle.read()
+            if Handler.cut_once and not self.headers.get("Range"):
+                Handler.cut_once = False
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data[:120 * 1024])
+                self.wfile.flush()
+                self.close_connection = True
+                try:
+                    self.connection.shutdown(socket.SHUT_RDWR)
+                except OSError:
+                    pass
+                return
             start = 0
             header = self.headers.get("Range") or ""
             if header.startswith("bytes=") and header[6:].strip().endswith("-"):
@@ -126,7 +141,9 @@ def main():
     server, base = start_server()
     Handler.file_path = installer
     old_api = updater.API_URL
+    old_backoff = updater.RETRY_BACKOFF
     updater.API_URL = base + "/repos/%s/releases/latest"
+    updater.RETRY_BACKOFF = 0.01
 
     try:
         # 1. 版本比较
@@ -175,6 +192,32 @@ def main():
         check("挑到了安装包", (info.get("asset") or {}).get("name") == "WinToolbox-Setup-%s.exe" % NEWER,
               (info.get("asset") or {}).get("name"))
         check("发布说明带出来", "修了什么" in (info.get("notes") or ""))
+
+        # 3.1 检查更新网络重试
+        old_fetch = updater._fetch_latest
+        calls = {"n": 0}
+
+        def flaky_fetch(repo, timeout):
+            calls["n"] += 1
+            if calls["n"] == 1:
+                raise TimeoutError("timed out")
+            return Handler.payload
+
+        updater._fetch_latest = flaky_fetch
+        flaky = updater.check()
+        check("检查更新读超时后自动重试", flaky["ok"] and calls["n"] == 2, flaky.get("error"))
+
+        def timeout_fetch(repo, timeout):
+            raise TimeoutError("timed out")
+
+        updater._fetch_latest = timeout_fetch
+        timed_out = updater.check()
+        check("连续超时给明确提示",
+              not timed_out["ok"] and "超时" in timed_out["error"] and "3 次" in timed_out["error"],
+              timed_out["error"])
+        check("默认超时 15 秒重试 2 次",
+              updater.CHECK_TIMEOUT == 15 and updater.CHECK_RETRIES == 2)
+        updater._fetch_latest = old_fetch
 
         Handler.payload = make_payload("v" + CURRENT, asset_size=os.path.getsize(installer), digest=digest)
         same = updater.check()
@@ -231,6 +274,39 @@ def main():
               os.path.getsize(path_resume) if ok_resume else "-")
         check("续传结果内容正确", ok_resume and updater.sha256_file(path_resume) == digest.split(":")[1])
 
+        # 下载中断后自动续传：首次只给 120KB 就断开，后续请求带 Range 接着下
+        retry_dir = os.path.join(work, "auto_retry")
+        Handler.cut_once = True
+        retry_seen = []
+        ok_retry, path_retry, err_retry = updater.download(
+            asset, dest_dir=retry_dir, retries=3,
+            progress=lambda d, t: retry_seen.append(d))
+        check("断流后自动续传成功", ok_retry, err_retry)
+        check("自动续传拿到完整文件",
+              ok_retry and os.path.getsize(path_retry) == os.path.getsize(installer)
+              and updater.sha256_file(path_retry) == digest.split(":")[1])
+        check("自动续传从断点继续",
+              retry_seen and retry_seen[-1] == os.path.getsize(installer) and len(retry_seen) > 2,
+              retry_seen[-1:])
+
+        # 国内 OSS 镜像优先；非 GitHub 地址不套镜像；镜像能下时直接从镜像完成
+        gh_asset = dict(
+            asset,
+            url="https://github.com/KBrown102/wildcode-toolbox/releases/download/v3.16.0.1/" + asset["name"])
+        urls = updater.download_urls(gh_asset)
+        check("GitHub 资产先走 OSS 镜像",
+              len(urls) == 2 and "aliyuncs.com" in urls[0] and urls[1] == gh_asset["url"], urls)
+        check("非 GitHub 地址不套镜像", updater.download_urls(asset) == [asset["url"]])
+        old_mirror = updater.DOWNLOAD_MIRROR
+        updater.DOWNLOAD_MIRROR = base + "/download/%s"
+        try:
+            mirror_dir = os.path.join(work, "mirror")
+            ok_mirror, path_mirror, err_mirror = updater.download(gh_asset, dest_dir=mirror_dir)
+            check("镜像可用时直接走镜像下载",
+                  ok_mirror and updater.sha256_file(path_mirror) == digest.split(":")[1], err_mirror)
+        finally:
+            updater.DOWNLOAD_MIRROR = old_mirror
+
         # 5. 自动检查节奏
         updater.save_state(auto=False, last_check=0, skipped="")
         allowed, reason = updater.should_auto_check()
@@ -283,6 +359,8 @@ def main():
               and int(reloaded.get("interval_hours")) == 12, reloaded)
     finally:
         updater.API_URL = old_api
+        updater.RETRY_BACKOFF = old_backoff
+        Handler.cut_once = False
         server.shutdown()
         shutil.rmtree(work, ignore_errors=True)
         # 恢复用户原来的配置

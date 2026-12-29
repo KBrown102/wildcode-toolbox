@@ -18,6 +18,7 @@
 """
 
 import hashlib
+import http.client
 import json
 import os
 import re
@@ -25,6 +26,7 @@ import subprocess
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 
 from modules import appinfo, settings
@@ -38,6 +40,14 @@ CHUNK = 64 * 1024
 DEFAULT_REPO = appinfo.DEFAULT_UPDATE_REPO
 # 运行期多久看一眼要不要检查（真查不查还要过 should_auto_check 的间隔）
 TICK_SECONDS = 30 * 60
+# 国内访问 GitHub 偶尔读超时/断流：读接口 15 秒 × 3 次，下载按断点续传最多 5 段
+CHECK_TIMEOUT = 15
+CHECK_RETRIES = 2
+DOWNLOAD_TIMEOUT = 60
+DOWNLOAD_RETRIES = 4
+RETRY_BACKOFF = 0.8
+# 国内下载镜像：安装包与便携版都按同名文件放 OSS downloads/toolbox/；404 时自动回退 GitHub
+DOWNLOAD_MIRROR = "https://wildcode-img.oss-cn-chengdu.aliyuncs.com/downloads/toolbox/%s"
 
 
 # ---------------------------------------------------------------- 版本
@@ -127,8 +137,22 @@ def _opener():
     return urllib.request.build_opener()
 
 
-def check(repo=None, timeout=8):
+def _fetch_latest(repo, timeout):
+    request = urllib.request.Request(
+        API_URL % repo,
+        headers={
+            "User-Agent": USER_AGENT,
+            "Accept": "application/vnd.github+json",
+        },
+    )
+    with _opener().open(request, timeout=timeout) as response:
+        return json.loads(response.read().decode("utf-8"))
+
+
+def check(repo=None, timeout=CHECK_TIMEOUT, retries=CHECK_RETRIES):
     """读 GitHub 最新 release。
+
+    读超时/连接抖动/GitHub 5xx 自动重试（默认最多 3 次），避免网络稍抖就误报失败。
 
     返回 dict：
         ok / error           是否成功、失败原因
@@ -144,26 +168,51 @@ def check(repo=None, timeout=8):
     if not re.match(r"^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$", repo):
         return {"ok": False, "error": "更新源格式不对，应该是 账号/仓库"}
 
-    request = urllib.request.Request(
-        API_URL % repo,
-        headers={
-            "User-Agent": USER_AGENT,
-            "Accept": "application/vnd.github+json",
-        },
-    )
-    try:
-        with _opener().open(request, timeout=timeout) as response:
-            payload = json.loads(response.read().decode("utf-8"))
-    except urllib.error.HTTPError as exc:
-        if exc.code == 404:
-            return {"ok": False, "error": "仓库或 release 不存在：%s" % repo}
-        if exc.code == 403:
-            return {"ok": False, "error": "GitHub 限流了（未登录每小时 60 次），过一会儿再试"}
-        return {"ok": False, "error": "GitHub 返回 HTTP %s" % exc.code}
-    except urllib.error.URLError as exc:
-        return {"ok": False, "error": "连不上 GitHub：%s" % (exc.reason,)}
-    except (ValueError, OSError) as exc:
-        return {"ok": False, "error": "解析发布信息失败：%s" % exc}
+    attempts = max(1, int(retries) + 1)
+    payload = None
+    last_timeout = ""
+    last_connect = ""
+    last_parse = ""
+    for attempt in range(attempts):
+        try:
+            payload = _fetch_latest(repo, timeout)
+            break
+        except urllib.error.HTTPError as exc:
+            if exc.code == 404:
+                return {"ok": False, "error": "仓库或 release 不存在：%s" % repo}
+            if exc.code == 403:
+                return {"ok": False, "error": "GitHub 限流了（未登录每小时 60 次），过一会儿再试"}
+            if (exc.code == 429 or 500 <= exc.code < 600) and attempt < attempts - 1:
+                time.sleep(RETRY_BACKOFF * (attempt + 1))
+                continue
+            return {"ok": False, "error": "GitHub 返回 HTTP %s" % exc.code}
+        except urllib.error.URLError as exc:
+            reason = exc.reason
+            if isinstance(reason, TimeoutError) or "timed out" in str(reason).lower():
+                last_timeout = str(reason) or "timed out"
+            else:
+                last_connect = str(reason) or "未知网络错误"
+        except TimeoutError as exc:
+            last_timeout = str(exc) or "timed out"
+        except OSError as exc:
+            if isinstance(exc, TimeoutError) or "timed out" in str(exc).lower():
+                last_timeout = str(exc) or "timed out"
+            else:
+                last_connect = str(exc) or "未知网络错误"
+        except ValueError as exc:
+            last_parse = str(exc)
+        if attempt < attempts - 1:
+            time.sleep(RETRY_BACKOFF * (attempt + 1))
+
+    if payload is None:
+        if last_timeout:
+            return {"ok": False,
+                    "error": "连接 GitHub 超时（单次 %s 秒，已尝试 %d 次），请检查网络或代理后再试"
+                             % (timeout, attempts)}
+        if last_parse:
+            return {"ok": False, "error": "解析发布信息失败：%s" % last_parse}
+        return {"ok": False,
+                "error": "连不上 GitHub：%s（已尝试 %d 次）" % (last_connect or "网络异常", attempts)}
 
     tag = str(payload.get("tag_name") or "").strip()
     version = ".".join(str(part) for part in parse_version(tag))
@@ -244,13 +293,30 @@ def partial_size(asset, dest_dir=None):
         return 0
 
 
-def download(asset, dest_dir=None, progress=None, cancel=None, timeout=30):
+def download_urls(asset):
+    """下载候选地址：GitHub 资产先走国内 OSS 镜像，镜像没有或挂了再回退 GitHub。"""
+    primary = str((asset or {}).get("url") or "").strip()
+    name = os.path.basename(str((asset or {}).get("name") or ""))
+    urls = []
+    host = (urllib.parse.urlparse(primary).hostname or "").lower()
+    is_github = host == "github.com" or host.endswith(".github.com") or host.endswith(".githubusercontent.com")
+    if DOWNLOAD_MIRROR and name and is_github:
+        urls.append(DOWNLOAD_MIRROR % urllib.parse.quote(name))
+    if primary and primary not in urls:
+        urls.append(primary)
+    return urls
+
+
+def download(asset, dest_dir=None, progress=None, cancel=None,
+             timeout=DOWNLOAD_TIMEOUT, retries=DOWNLOAD_RETRIES):
     """下载安装包；progress(已下载, 总大小)，cancel() 返回 True 就中断。
 
-    已经存在半截 .part 时带 Range 续传（GitHub 资产支持），断了重试不用从头下。
+    先尝试国内 OSS 镜像，镜像没传或连不上再回退 GitHub 原地址；单次中断会保留
+    .part 并从断点带 Range 自动续传，每个地址最多重试到总次数；取消才删半截文件。
     返回 (ok, path_or_error, error_text)。
     """
-    if not asset or not asset.get("url"):
+    urls = download_urls(asset)
+    if not urls:
         return False, "", "没有可下载的安装包"
     dest_dir = dest_dir or download_dir()
     os.makedirs(dest_dir, exist_ok=True)
@@ -259,47 +325,120 @@ def download(asset, dest_dir=None, progress=None, cancel=None, timeout=30):
     part = target + ".part"
     total = int(asset.get("size") or 0)
     digest = str(asset.get("digest") or "")
+    attempts = max(1, int(retries) + 1)
+    last_error = ""
+    last_timeout = ""
+    missing_asset = False
+    completed = False
+    total_attempts = 0
 
-    base = os.path.getsize(part) if os.path.isfile(part) else 0
-    if total and base >= total:
-        base = 0
-    headers = {"User-Agent": USER_AGENT, "Accept": "application/octet-stream"}
-    if base:
-        headers["Range"] = "bytes=%d-" % base
-    request = urllib.request.Request(asset["url"], headers=headers)
-    try:
-        with _opener().open(request, timeout=timeout) as response:
-            resumed = base and getattr(response, "status", 200) == 206
-            if not resumed:
+    for index, url in enumerate(urls):
+        is_primary = index == len(urls) - 1
+        # 镜像最多试 2 次，别在镜像上耗太久；GitHub 原地址允许试满
+        url_attempts = attempts if is_primary else min(2, attempts)
+        for attempt in range(url_attempts):
+            total_attempts += 1
+            if cancel is not None and cancel():
+                if os.path.isfile(part):
+                    os.remove(part)
+                return False, "", "已取消下载"
+
+            base = os.path.getsize(part) if os.path.isfile(part) else 0
+            if total and base > total:
                 base = 0
-            done = base
-            with open(part, "ab" if resumed else "wb") as handle:
-                while True:
-                    if cancel is not None and cancel():
-                        handle.close()
-                        os.remove(part)
-                        return False, "", "已取消下载"
-                    chunk = response.read(CHUNK)
-                    if not chunk:
-                        break
-                    handle.write(chunk)
-                    done += len(chunk)
-                    if progress is not None:
-                        progress(done, total or done)
-    except urllib.error.HTTPError as exc:
-        return False, "", "下载失败：HTTP %s" % exc.code
-    except (urllib.error.URLError, OSError) as exc:
-        return False, "", "下载失败：%s" % exc
+                os.remove(part)
+            if total and base == total:
+                completed = True
+                break
 
-    if total:
-        actual = os.path.getsize(part)
-        if actual != total:
-            os.remove(part)
-            return False, "", "下载不完整（%d / %d 字节）" % (actual, total)
+            headers = {"User-Agent": USER_AGENT, "Accept": "application/octet-stream"}
+            if base:
+                headers["Range"] = "bytes=%d-" % base
+            request = urllib.request.Request(url, headers=headers)
+            skip_url = False
+            try:
+                with _opener().open(request, timeout=timeout) as response:
+                    status = getattr(response, "status", 200)
+                    resumed = bool(base and status == 206)
+                    mode = "ab" if resumed else "wb"
+                    if not resumed:
+                        base = 0
+                    done = base
+                    with open(part, mode) as handle:
+                        while True:
+                            if cancel is not None and cancel():
+                                handle.close()
+                                os.remove(part)
+                                return False, "", "已取消下载"
+                            chunk = response.read(CHUNK)
+                            if not chunk:
+                                break
+                            handle.write(chunk)
+                            done += len(chunk)
+                            if progress is not None:
+                                progress(done, total or done)
+                actual = os.path.getsize(part) if os.path.isfile(part) else 0
+                if total and actual < total:
+                    last_error = "下载不完整（%d / %d 字节）" % (actual, total)
+                else:
+                    completed = True
+                    break
+            except urllib.error.HTTPError as exc:
+                if exc.code in (403, 404):
+                    if is_primary and exc.code == 404:
+                        missing_asset = True
+                        last_error = "安装包不存在（HTTP 404），可能这个 Release 的资产被删了"
+                    else:
+                        last_error = "下载源返回 HTTP %s" % exc.code
+                    skip_url = True
+                elif exc.code == 416:
+                    if os.path.isfile(part):
+                        os.remove(part)
+                    last_error = "下载断点失效，已从头重下"
+                    if attempt < url_attempts - 1:
+                        time.sleep(RETRY_BACKOFF * (attempt + 1))
+                        continue
+                elif (exc.code == 429 or 500 <= exc.code < 600) and attempt < url_attempts - 1:
+                    last_error = "HTTP %s" % exc.code
+                    time.sleep(RETRY_BACKOFF * (attempt + 1))
+                    continue
+                elif is_primary:
+                    return False, "", "HTTP %s" % exc.code
+                else:
+                    last_error = "下载源返回 HTTP %s" % exc.code
+                    skip_url = True
+            except (urllib.error.URLError, TimeoutError, OSError, http.client.HTTPException) as exc:
+                reason = getattr(exc, "reason", exc)
+                if isinstance(exc, TimeoutError) or isinstance(reason, TimeoutError) \
+                        or "timed out" in str(exc).lower() or "timed out" in str(reason).lower():
+                    last_timeout = str(reason) or "timed out"
+                    last_error = "连接下载源超时"
+                else:
+                    last_error = "连接中断：%s" % (reason,)
+
+            if skip_url:
+                break
+            if attempt < url_attempts - 1:
+                time.sleep(RETRY_BACKOFF * (attempt + 1))
+
+        if completed:
+            break
+
+    actual = os.path.getsize(part) if os.path.isfile(part) else 0
+    if not completed:
+        keep_hint = "，已保留断点，可再点「下载并安装」继续续传" if actual else ""
+        if missing_asset:
+            return False, "", last_error
+        if last_timeout:
+            return False, "", "下载超时（已尝试 %d 次）%s" % (total_attempts, keep_hint)
+        if last_error:
+            return False, "", "%s（已尝试 %d 次）%s" % (last_error, total_attempts, keep_hint)
+        return False, "", "下载不完整（%d / %d 字节）%s" % (actual, total, keep_hint)
+
     if digest:
-        actual = sha256_file(part)
+        actual_hash = sha256_file(part)
         expected = digest.split(":", 1)[-1].lower()
-        if actual and actual != expected:
+        if actual_hash and actual_hash != expected:
             os.remove(part)
             return False, "", "校验和不一致，已删除下载文件"
     os.replace(part, target)
