@@ -15,7 +15,7 @@
 
 > **改名说明（v3.5.0.0）**：本版由「WildCode 系统优化工具」更名为「WildCode 工具箱」（英文 WildCode Toolbox）。功能早已超出系统优化范围，图标也是工具箱造型，名称与图形对齐；仓库同步更名为 `KBrown102/wildcode-toolbox`。下文早期段落里的 `WinToolbox.exe`、`%APPDATA%\WinToolbox`、旧产品名属于历史记录，保留未改；当前版本可执行文件名为 `WildCodeToolbox.exe`，数据目录 `%APPDATA%\WildCodeToolbox`。
 
-> **当前版本 v3.13.0.0**：文件搜索的索引缓存改为跟随全局「缓存目录」设置，默认放在软件目录下的 `cache\file_search\`（安装目录不可写时退回 `%LOCALAPPDATA%\WildCodeToolbox\cache`）；「索引设置」里可以直接更改缓存目录、恢复默认、打开目录，现有 `index.cache` 会跟着搬迁，旧版 `%APPDATA%\WildCodeToolbox\data\file_search\index.cache` 首次启动时自动迁移。v3.12 的全系列黑金代码框图标、标题栏修复与 v3.11 的文件站手机端更新一并包含。
+> **当前版本 v3.14.0.0**：修复文件站手机端上传与打包体验——从电脑文件夹进「上传」时，弹层明确选中「当前文件夹：星怡」并显示完整保存路径，不再看起来像上传到默认根目录；上传增加分片超时重试，成功后自动关弹层、刷新当前目录并提示保存位置；手机端整夹「打包下载」不再直接跳进系统 zip 预览页（没有返回按钮），改为壳内提示并提供「复制下载链接」。v3.13 的文件搜索缓存目录、v3.12 图标与 v3.11 文件站手机端查看壳等更新一并包含。
 > - v2.0：深色**玻璃拟态（毛玻璃 + 圆角卡片）**界面、导航与程序图标全面接入真实 .ico 图标、
 >   列表项支持**右键菜单**、进程/应用列表显示**真实程序图标**、**PyInstaller 单文件 exe**；
 > - v2.1：新增**右下角系统托盘**（CPU/内存占用显示、内存清理、开机自启、退出）、**无边框窗口**
@@ -59,6 +59,7 @@
 - v3.12：图标换成 WildCode 黑金代码框（深墨底板 + 金色花括号 + 白色工具箱 + 暖橙锁扣）；旧 `make_assets.py` 里的应用图标绘制已移除，`tools/make_app_icon.py` 只从 `assets/app_icon_1024.png` 生成 `app.ico` / `app_256.png`。
 - v3.12.0.1：标题栏左上角 logo 从旧的内嵌线稿 SVG 换成 `assets/app_icon.png`（28px），不再和 exe 图标脱节。
 - v3.13：文件搜索索引缓存不再写死 `%APPDATA%`，改跟全局「缓存目录」走，默认软件目录下的 `cache`；索引设置里能改目录、恢复默认、打开目录，旧索引自动搬迁；安装包卸载时清 `{app}\cache`。
+- v3.14：文件站手机端上传弹层改为明确选中「当前文件夹：xxx」并显示完整保存路径；上传分片增加 90 秒超时重试，成功后自动关闭弹层、刷新当前文件夹并提示保存位置；手机端「打包下载当前文件夹」不再直接跳转系统 zip 预览页，改为壳内提示并支持复制下载链接。见 8.25。
 
 - 除「检查更新」和组件里需要显式开启的联网功能（GitHub / Steam 加速、文件站及其外网隧道、便签 AI 汇总）外，
   其余功能都是本机离线实现，不上传数据；
@@ -1634,6 +1635,23 @@ Inno 升级只按新清单覆盖，不会主动删掉改名前留下的旧文件
 - **索引设置入口**：文件搜索设置抽屉「索引状态」下新增「更改目录… / 恢复默认 / 打开目录」三个按钮，继续复用全局 `app.cacheDir`；`webui/app.py` 新增 `search_cache_pick`、`search_cache_reset`、`search_cache_open` 三个动作，返回最新 `search` 状态刷新抽屉里的路径与占用。
 - **卸载与忽略**：`.gitignore` 加 `/cache/`，避免源码运行生成的默认缓存进仓库；安装器 `[UninstallDelete]` 增加 `{app}\cache`，卸载时清掉默认缓存目录（用户改到别处的缓存不碰）。
 - **验证**：`_tmp/test_file_search_cache_dir.py` 覆盖旧 AppData 缓存迁到新目录、换目录后现有索引跟着搬、目标已有新索引时不覆盖；临时配置下验证 `settings.cache_dir()` 默认返回仓库 `cache`、显式配置优先、清空配置回默认。源码运行 Playwright（1168×720）打开 `?widget=file_search`：抽屉显示 `缓存位置：D:\Program Files\WildCodeToolbox\cache\file_search\index.cache`、占用 387 MB，三个按钮齐全，无横向溢出、无 console 报错；本机实测旧 `%APPDATA%\WildCodeToolbox\data\file_search\index.cache`（405,486,324 字节）已迁到 D 盘软件目录缓存并删除旧文件。安装 3.13.0.0 后再次打开文件搜索：标题显示 v3.13.0.0，状态为已索引 1,387,715 项、缓存位置仍在 `D:\Program Files\WildCodeToolbox\cache\file_search\index.cache`、占用 387 MB。
+
+## 8.25 文件站手机端上传目标与打包下载修复（v3.14）
+
+- **上传目标**：从电脑文件夹进入上传时，前端原本通过 `upload_hint` 拿到了正确的 `target + path`，但下拉框只显示根目录名「局域网共享文件夹（默认位置）」，导致看起来像没选中当前文件夹。现在弹层标题改为「上传到当前文件夹」，下拉首项显示「当前文件夹：星怡」并默认选中，提示写明「将保存到当前文件夹：局域网共享文件夹 / 星怡」；切到其他根目录时路径清空，再切回可恢复。
+- **上传完成反馈与卡住处理**：分片 PUT 加 90 秒超时 `AbortController`，超时/5xx/408/429 自动重试最多 3 次（4xx 业务错误不重试）；成功完成后自动关闭上传弹层、清空队列、刷新当前文件夹，并 toast 提示「已上传 N 个到「文件夹名」」。有失败时保留弹层显示重试按钮。
+- **打包下载不离开壳**：原工具栏「打包下载当前文件夹」是裸 `<a href="/api/zip?...">`，在手机端 WorkBuddy WebView 里会直接导航到 zip 响应，进入系统黑底预览页且没有返回按钮。现在改为按钮：触屏/窄屏下点击只弹壳内对话框「打包下载「文件夹」」，说明手机直接打开压缩包会进入系统预览页，提供「复制下载链接」（粘贴到手机浏览器或电脑下载）和「取消」；桌面端仍直接触发浏览器下载。
+- **验证**：`_tmp/test_fstation_upload_fix.py` 在临时共享目录 `局域网共享文件夹/星怡` 下实测：手机视口打开上传弹层标题为「上传到当前文件夹」、下拉选中「当前文件夹：星怡」、提示路径正确；通过界面选择 9 MB 文件走 4 MB 分片上传，落盘到 `星怡/测试视频.mp4` 且大小一致，弹层自动关闭、列表出现该文件、toast 为「已上传 1 个到「星怡」」；点打包按钮只出现壳内提示，不导航、不触发下载；桌面视口仍下载 `星怡.zip` 且 zip 校验通过。原有 `_tmp/test_fstation_mobile.py` 手机查看壳 / 滑动 / 阅读器 / EPUB 回归全部通过。
+
+### v3.14.0.0 发版记录
+
+| 产物 | 字节 | sha256 |
+| --- | --- | --- |
+| `dist\WildCodeToolbox-Setup-3.14.0.0.exe`（安装包） | 31579896 | `8b13610a6db3d312fe2e585218158c8f8bc819d94da1b685b6dc170c6c1072b4` |
+| `dist\WildCodeToolbox.exe`（便携版） | 42252312 | `27c1ca5bb6fa9aa5ee0e6cd63654b925be8f576b11cde96a8e8e385c103dbca0` |
+| `dist\WildCodeToolbox\WildCodeToolbox.exe`（目录版） | 8935536 | `eb7bf8906e75dfa0ecb78c8a04559e05ecfb8745a6c035b83f0417c67906b76c` |
+
+三个都盖了 `CN=WildCode` 签名，`FileVersion` 3.14.0.0。已静默覆盖安装到 `D:\Program Files\WildCodeToolbox`。发布地址：<https://github.com/KBrown102/wildcode-toolbox/releases/tag/v3.14.0.0>。
 
 ### v3.13.0.0 发版记录
 

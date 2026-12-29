@@ -504,7 +504,7 @@ function browseShellHtml({ folderId, folderName, relPath, data, loading }) {
       extraActions += `<button class="icon-btn" id="browse-mkdir" type="button" aria-label="新建文件夹" title="新建文件夹">${icon('folder-plus')}</button>`;
     }
     if (data.can_zip !== false) {
-      extraActions += `<a class="icon-btn" href="${zipUrl(folderId, relPath || '')}" aria-label="打包下载当前文件夹" title="打包下载当前文件夹">${icon('archive')}</a>`;
+      extraActions += `<button class="icon-btn" id="browse-zip" type="button" aria-label="打包下载当前文件夹" title="打包下载当前文件夹">${icon('archive')}</button>`;
     }
   }
   return `<header class="subbar">
@@ -523,6 +523,65 @@ function browseShellHtml({ folderId, folderName, relPath, data, loading }) {
 function bindBrowseStatic(folderId, relPath) {
   const btn = $('#browse-refresh');
   if (btn) btn.addEventListener('click', () => renderBrowse(folderId, relPath));
+}
+
+function isTouchShell() {
+  return window.innerWidth <= 760 || window.matchMedia('(pointer: coarse)').matches;
+}
+
+function triggerBrowserDownload(url) {
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = '';
+  a.style.display = 'none';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+
+function ensureZipDialog() {
+  if (zipDialog.el) return zipDialog.el;
+  const wrap = document.createElement('div');
+  wrap.className = 'modal-backdrop';
+  wrap.id = 'zip-backdrop';
+  wrap.hidden = true;
+  wrap.innerHTML = `<section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="zip-title">
+    <h3 id="zip-title">打包下载</h3>
+    <p class="modal-desc" id="zip-desc"></p>
+    <div class="modal-actions">
+      <button class="ghost-btn" id="zip-cancel" type="button">取消</button>
+      <button class="primary-btn" id="zip-copy" type="button">${icon('copy', 'ic-sm')}<span>复制下载链接</span></button>
+    </div>
+  </section>`;
+  document.body.appendChild(wrap);
+  zipDialog.el = wrap;
+  $('#zip-cancel').addEventListener('click', closeZipDialog);
+  wrap.addEventListener('click', (e) => { if (e.target === wrap) closeZipDialog(); });
+  $('#zip-copy').addEventListener('click', async () => {
+    if (!zipDialog.url) return;
+    const ok = await copyText(zipDialog.url);
+    closeZipDialog();
+    toast(ok ? '下载链接已复制，粘贴到浏览器即可下载' : '复制失败，请稍后再试');
+  });
+  return wrap;
+}
+
+function openZipDialog(folderId, relPath, data) {
+  const el = ensureZipDialog();
+  const label = data && data.path ? baseName(data.path) : folderNameById(folderId);
+  zipDialog.url = new URL(zipUrl(folderId, relPath || ''), location.href).href;
+  zipDialog.title = label;
+  const titleEl = $('#zip-title');
+  const descEl = $('#zip-desc');
+  if (titleEl) titleEl.textContent = `打包下载「${label}」`;
+  if (descEl) descEl.textContent = '手机上直接打开压缩包会进入系统预览页，常常没有返回按钮。建议复制下载链接，粘贴到手机浏览器或电脑端下载。';
+  el.hidden = false;
+  syncSheetLock();
+}
+
+function closeZipDialog() {
+  if (zipDialog.el) zipDialog.el.hidden = true;
+  syncSheetLock();
 }
 
 function sortEntries(entries, mode) {
@@ -649,6 +708,11 @@ function bindBrowse(folderId, relPath, data) {
   if (uploadBtn) uploadBtn.addEventListener('click', () => {
     const hint = data && data.upload_hint;
     openUploadSheet(hint ? { target: hint.target, path: hint.path || '' } : {});
+  });
+  const zipBtn = $('#browse-zip');
+  if (zipBtn) zipBtn.addEventListener('click', () => {
+    if (isTouchShell()) openZipDialog(folderId, relPath || '', data);
+    else triggerBrowserDownload(zipUrl(folderId, relPath || ''));
   });
   const mkdirBtn = $('#browse-mkdir');
   if (mkdirBtn) mkdirBtn.addEventListener('click', () => openMkdirDialog(folderId, relPath));
@@ -1405,22 +1469,29 @@ const uploadSheet = {
   path: '',
   baseTarget: '',
   basePath: '',
+  atCurrent: false,
   targets: [],
   queue: [],
   running: false,
 };
 
 const mkdirDialog = { el: null, folderId: '@root', path: '', submitting: false };
+const zipDialog = { el: null, url: '', title: '' };
 
 function syncSheetLock() {
   const uploadOpen = !!(uploadSheet.el && !uploadSheet.el.hidden);
   const mkdirOpen = !!(mkdirDialog.el && !mkdirDialog.el.hidden);
-  document.body.classList.toggle('sheet-open', uploadOpen || mkdirOpen);
+  const zipOpen = !!(zipDialog.el && !zipDialog.el.hidden);
+  document.body.classList.toggle('sheet-open', uploadOpen || mkdirOpen || zipOpen);
 }
 
 function uploadTargetLabel(t) {
   if (!t) return '';
   return `${t.name}${t.is_default ? '（默认位置）' : '（共享文件夹）'}`;
+}
+
+function currentFolderShortName() {
+  return baseName(uploadSheet.basePath) || uploadSheet.basePath;
 }
 
 function renderUploadTargetNote() {
@@ -1431,8 +1502,12 @@ function renderUploadTargetNote() {
     note.textContent = '';
     return;
   }
-  let text = t.is_default ? `保存到电脑的「${t.name}」` : `保存到共享文件夹「${t.name}」`;
-  if (uploadSheet.path) text += ` / ${uploadSheet.path}`;
+  let text = '';
+  if (uploadSheet.atCurrent && uploadSheet.path) {
+    text = `将保存到当前文件夹：${t.name} / ${uploadSheet.path}`;
+  } else {
+    text = t.is_default ? `保存到电脑的「${t.name}」` : `保存到共享文件夹「${t.name}」`;
+  }
   if (t.exists === false) text += ' · 目标文件夹暂时不存在';
   note.textContent = text;
 }
@@ -1440,11 +1515,15 @@ function renderUploadTargetNote() {
 function populateUploadTargets() {
   const sel = $('#upload-target');
   if (!sel) return;
-  sel.innerHTML = uploadSheet.targets.map((t) => `<option value="${esc(t.id)}">${esc(uploadTargetLabel(t))}</option>`).join('');
+  const currentOption = uploadSheet.basePath
+    ? `<option value="__current__">当前文件夹：${esc(currentFolderShortName())}</option>`
+    : '';
+  sel.innerHTML = currentOption + uploadSheet.targets.map((t) => `<option value="${esc(t.id)}">${esc(uploadTargetLabel(t))}</option>`).join('');
   if (!uploadSheet.targets.some((t) => t.id === uploadSheet.target)) {
     uploadSheet.target = uploadSheet.targets.length ? uploadSheet.targets[0].id : '';
+    uploadSheet.atCurrent = false;
   }
-  sel.value = uploadSheet.target;
+  sel.value = uploadSheet.atCurrent && uploadSheet.basePath ? '__current__' : uploadSheet.target;
   sel.disabled = uploadSheet.running;
   renderUploadTargetNote();
 }
@@ -1502,7 +1581,7 @@ function ensureUploadSheet() {
       <p class="sheet-hint" id="upload-target-note"></p>
       <label class="file-pick" for="upload-file">
         <span class="file-pick-icon">${icon('upload')}</span>
-        <span class="file-pick-text"><strong>选择照片、视频或文件</strong><small>可以一次选多个，大文件会自动分片上传</small></span>
+        <span class="file-pick-text"><strong>选择照片、视频或文件</strong><small>可以一次选多个，大文件会自动分片上传；上传时请保持页面在前台</small></span>
       </label>
       <input id="upload-file" type="file" multiple hidden>
       <div class="upload-queue" id="upload-queue"></div>
@@ -1515,8 +1594,18 @@ function ensureUploadSheet() {
     if (e.target === wrap) closeUploadSheet();
   });
   $('#upload-target').addEventListener('change', (e) => {
-    uploadSheet.target = e.target.value;
-    uploadSheet.path = uploadSheet.target === uploadSheet.baseTarget ? uploadSheet.basePath : '';
+    const value = e.target.value;
+    if (value === '__current__') {
+      uploadSheet.target = uploadSheet.baseTarget;
+      uploadSheet.path = uploadSheet.basePath;
+      uploadSheet.atCurrent = true;
+    } else {
+      uploadSheet.target = value;
+      uploadSheet.path = '';
+      uploadSheet.atCurrent = false;
+    }
+    const titleEl = $('#upload-sheet-title');
+    if (titleEl) titleEl.textContent = uploadSheet.atCurrent ? '上传到当前文件夹' : '上传到电脑';
     renderUploadTargetNote();
   });
   $('#upload-file').addEventListener('change', (e) => {
@@ -1586,6 +1675,9 @@ async function openUploadSheet(prefill = {}) {
   uploadSheet.baseTarget = wanted;
   uploadSheet.basePath = prefill.path || '';
   uploadSheet.path = prefill.path || '';
+  uploadSheet.atCurrent = !!uploadSheet.basePath;
+  const title = $('#upload-sheet-title');
+  if (title) title.textContent = uploadSheet.atCurrent ? '上传到当前文件夹' : '上传到电脑';
   el.hidden = false;
   syncSheetLock();
   populateUploadTargets();
@@ -1601,6 +1693,24 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+async function apiTimed(url, opts = {}, timeoutMs = 30000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await api(url, { ...opts, signal: controller.signal });
+  } catch (err) {
+    if (err && err.name === 'AbortError') {
+      const timeout = new Error('请求超时，正在重试');
+      timeout.code = 'timeout';
+      timeout.retryable = true;
+      throw timeout;
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function uploadOne(item, target, targetPath) {
   item.status = 'uploading';
   item.received = 0;
@@ -1608,7 +1718,7 @@ async function uploadOne(item, target, targetPath) {
   renderUploadQueue();
   let uploadId = '';
   try {
-    const init = await api('/api/upload/init', {
+    const init = await apiTimed('/api/upload/init', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -1618,7 +1728,7 @@ async function uploadOne(item, target, targetPath) {
         target,
         path: targetPath || '',
       }),
-    });
+    }, 30000);
     uploadId = init.upload_id;
     const chunkSize = Number(init.chunk_size) || 4 * 1024 * 1024;
     let offset = 0;
@@ -1627,11 +1737,11 @@ async function uploadOne(item, target, targetPath) {
     while (offset < item.size) {
       const end = Math.min(offset + chunkSize, item.size);
       try {
-        const res = await api(`/api/upload/chunk?id=${encodeURIComponent(uploadId)}&offset=${offset}`, {
+        const res = await apiTimed(`/api/upload/chunk?id=${encodeURIComponent(uploadId)}&offset=${offset}`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/octet-stream' },
           body: item.file.slice(offset, end),
-        });
+        }, 90000);
         const next = Number(res.received);
         offset = Number.isFinite(next) && next > offset ? next : end;
         retries = 0;
@@ -1650,16 +1760,18 @@ async function uploadOne(item, target, targetPath) {
           continue;
         }
         retries += 1;
-        const retryable = !err.status || err.status >= 500 || err.status === 408 || err.status === 429;
+        const retryable = !!err.retryable || !err.status || err.status >= 500 || err.status === 408 || err.status === 429;
         if (retries > 3 || !retryable) throw err;
+        item.error = err.retryable ? '网络卡住了，正在重试…' : '';
+        renderUploadQueue();
         await sleep(600 * retries);
       }
     }
-    const done = await api('/api/upload/complete', {
+    const done = await apiTimed('/api/upload/complete', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ id: uploadId }),
-    });
+    }, 180000);
     item.received = item.size;
     item.status = done.status === 'duplicate' ? 'duplicate' : 'done';
     item.savedName = done.saved_name || item.name;
@@ -1723,12 +1835,19 @@ async function processUploadQueue() {
   const okCount = processed.filter((i) => i.status === 'done').length;
   const dupCount = processed.filter((i) => i.status === 'duplicate').length;
   const errCount = processed.filter((i) => i.status === 'error').length;
+  const targetInfo = uploadSheet.targets.find((t) => t.id === runTarget);
+  const destLabel = runPath ? baseName(runPath) : (targetInfo ? targetInfo.name : '电脑');
   const parts = [];
-  if (okCount) parts.push(`已上传 ${okCount} 个`);
+  if (okCount) parts.push(`已上传 ${okCount} 个到「${destLabel}」`);
   if (dupCount) parts.push(`${dupCount} 个电脑里已有`);
   if (errCount) parts.push(`${errCount} 个失败`);
   if (parts.length) toast(parts.join('，'));
   await refreshAfterUpload();
+  if (!errCount && (okCount || dupCount)) {
+    closeUploadSheet();
+    uploadSheet.queue = [];
+    renderUploadQueue();
+  }
 }
 
 function ensureMkdirDialog() {
@@ -1909,6 +2028,7 @@ async function doLogout() {
   try { await fetch('/api/logout', { method: 'POST', credentials: 'same-origin' }); } catch (e) { /* 本地退出即可 */ }
   closeUploadSheet();
   closeMkdirDialog();
+  closeZipDialog();
   uploadSheet.queue = [];
   renderUploadQueue();
   state.auth.authed = false;
@@ -1954,6 +2074,7 @@ function onHashChange() {
 
 function onGlobalKey(e) {
   if (e.key === 'Escape') {
+    if (zipDialog.el && !zipDialog.el.hidden) { closeZipDialog(); return; }
     if (mkdirDialog.el && !mkdirDialog.el.hidden) { closeMkdirDialog(); return; }
     if (uploadSheet.el && !uploadSheet.el.hidden) { closeUploadSheet(); return; }
   }

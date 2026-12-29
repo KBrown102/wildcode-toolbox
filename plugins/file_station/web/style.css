@@ -124,11 +124,13 @@ img { max-width: 100%; }
   width: 42px; height: 42px;
   display: grid; place-items: center;
   flex: none;
+  padding: 0;
   border: 0;
   border-radius: 13px;
   background: transparent;
   color: var(--ink-2);
   text-decoration: none;
+  cursor: pointer;
   transition: background .15s ease, transform .12s ease;
 }
 .icon-btn:active { background: rgba(30, 28, 24, .08); transform: scale(.94); }
