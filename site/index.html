@@ -7,6 +7,19 @@
 <meta name="description" content="WildCode 工具箱是 WildCode 野码出品的 Windows 工具箱：内存清理、垃圾清理、进程管理、应用卸载、启动项，外加低空间预警、项目便签、GitHub / Steam 加速、文件粉碎、文件站、文件夹、文件搜索八个组件。">
 <meta property="og:title" content="WildCode 工具箱 — 电脑里那些零碎活，一个箱子装下">
 <meta property="og:description" content="六个系统功能页，八个随手可用的小组件。Python 内核 + WebView2 界面，安装包约 30 MB，除显式联网功能外全部本机离线。">
+<meta name="theme-color" content="#060A11">
+<link rel="canonical" href="https://toolbox.wildcode.cn/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://toolbox.wildcode.cn/">
+<meta property="og:site_name" content="WildCode 野码">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:image" content="https://wildcode-img.oss-cn-chengdu.aliyuncs.com/toolbox/og-cover.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="WildCode 工具箱 — Windows 系统清理、加速与文件互传 | 野码">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://wildcode-img.oss-cn-chengdu.aliyuncs.com/toolbox/og-cover.png">
+<link rel="apple-touch-icon" href="https://wildcode-img.oss-cn-chengdu.aliyuncs.com/toolbox/apple-touch-icon.png">
 <link rel="icon" type="image/png" href="https://wildcode-img.oss-cn-chengdu.aliyuncs.com/toolbox/icon-toolbox.png?v=2">
 <link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Syne:wght@500;600;700;800&family=Noto+Sans+SC:wght@300;400;500;700;900&display=swap">
 <style>
@@ -27,6 +40,17 @@
   --font-disp:'Syne','Noto Sans SC',sans-serif;
   --font-body:'Noto Sans SC',system-ui,-apple-system,'Segoe UI',sans-serif;
   --maxw:1180px;
+  /* WildCode 共用变量：驱动 _shared/wildcode-site-shared.css */
+  --wc-accent:#6F93CD;
+  --wc-accent-hi:#9DBBF0;
+  --wc-accent-ink:#06101C;
+  --wc-accent-rgb:111,147,205;
+  --wc-accent-line-rgb:157,187,240;
+  --wc-dl-from:#8FB0E8;
+  --wc-dl-to:#5C82C0;
+  --wc-glow-rgb:111,147,205;
+  --wc-nav-scrolled:rgba(6,10,17,.8);
+  --wc-nav-menu:rgba(7,12,20,.97);
 }
 *{margin:0;padding:0;box-sizing:border-box}
 html{scroll-behavior:smooth}
@@ -34,59 +58,6 @@ body{
   background:var(--bg);color:var(--ink);font-family:var(--font-body);font-weight:300;line-height:1.7;
   overflow-x:hidden;-webkit-font-smoothing:antialiased;
 }
-/* ============ 统一动态极光背景 ============ */
-body::before{
-  content:"";position:fixed;inset:-18%;z-index:0;pointer-events:none;
-  background:
-    radial-gradient(42% 46% at 18% 22%,rgba(45,212,191,.2),transparent 62%),
-    radial-gradient(42% 46% at 82% 16%,rgba(111,147,205,.24),transparent 62%),
-    radial-gradient(36% 42% at 72% 84%,rgba(139,124,255,.15),transparent 62%),
-    radial-gradient(32% 38% at 22% 86%,rgba(232,197,107,.08),transparent 60%);
-  background-size:135% 135%;
-  animation:wildAurora 32s ease-in-out infinite alternate;
-  will-change:transform;
-}
-body::after{
-  content:"";position:fixed;inset:0;z-index:0;pointer-events:none;
-  background:
-    linear-gradient(rgba(214,228,246,.022) 1px,transparent 1px),
-    linear-gradient(90deg,rgba(214,228,246,.022) 1px,transparent 1px);
-  background-size:56px 56px;
-  mask-image:linear-gradient(#000 0%,#000 52%,transparent 100%);
-  -webkit-mask-image:linear-gradient(#000 0%,#000 52%,transparent 100%);
-}
-@keyframes wildAurora{
-  0%{transform:translate3d(-3%,-2%,0) rotate(0deg) scale(1)}
-  50%{transform:translate3d(3%,2%,0) rotate(3deg) scale(1.06)}
-  100%{transform:translate3d(-1%,3%,0) rotate(-2deg) scale(1.03)}
-}
-a{color:inherit;text-decoration:none}
-button{font-family:inherit;border:none;background:none;color:inherit;cursor:pointer}
-img{display:block;max-width:100%}
-:focus-visible{outline:2px solid var(--blue-hi);outline-offset:3px;border-radius:4px}
-::selection{background:var(--blue);color:#06101C}
-.wrap{position:relative;z-index:2;max-width:var(--maxw);margin:0 auto;padding:0 28px}
-
-/* ============ 导航 ============ */
-.nav{position:fixed;top:0;left:0;right:0;z-index:50;transition:background .3s,border-color .3s,backdrop-filter .3s;border-bottom:1px solid transparent}
-.nav.scrolled{background:rgba(6,10,17,.8);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-bottom-color:var(--line-soft)}
-.nav-inner{max-width:var(--maxw);margin:0 auto;padding:0 28px;height:66px;display:flex;align-items:center;gap:24px}
-.brand{display:flex;align-items:center;gap:10px;font-family:var(--font-disp);font-weight:700;font-size:16px;white-space:nowrap}
-.brand img{width:32px;height:32px;border-radius:7px;background:#EAF1FB}
-.brand small{font-family:var(--font-body);font-weight:400;font-size:11px;color:var(--dim);letter-spacing:.14em;margin-left:2px}
-.nav-links{display:flex;align-items:center;gap:4px;margin-left:auto}
-.nav-links a{padding:7px 12px;border-radius:8px;font-size:14px;color:var(--dim);transition:color .2s,background .2s}
-.nav-links a:hover{color:var(--ink);background:rgba(214,228,246,.06)}
-.nav-links a.nav-gh{display:inline-flex;align-items:center;gap:6px}
-.nav-links a.nav-dl{
-  margin-left:8px;padding:8px 16px;border-radius:10px;font-size:14px;font-weight:500;
-  background:linear-gradient(135deg,#8FB0E8,#5C82C0);color:#06101C;box-shadow:0 6px 22px rgba(111,147,205,.34);
-  transition:transform .2s,box-shadow .2s;
-}
-.nav-links a.nav-dl:hover{transform:translateY(-1px);box-shadow:0 10px 28px rgba(111,147,205,.46);background:linear-gradient(135deg,#8FB0E8,#5C82C0);color:#06101C}
-.nav-burger{display:none;width:38px;height:38px;border-radius:9px;border:1px solid var(--line);margin-left:auto;flex-direction:column;align-items:center;justify-content:center;gap:4px}
-.nav-burger span{width:16px;height:1.5px;background:var(--ink);border-radius:2px}
-
 /* ============ Hero ============ */
 .hero{padding:124px 0 20px;position:relative;z-index:2}
 .hero-head{text-align:center;max-width:860px;margin:0 auto 42px}
@@ -398,39 +369,6 @@ img{display:block;max-width:100%}
 .faq .ans{padding:0 22px 20px;font-size:13.5px;color:var(--dim);line-height:1.85}
 .faq .ans code{font-family:ui-monospace,Consolas,monospace;font-size:12px;padding:1px 6px;border-radius:5px;background:rgba(214,228,246,.07);color:#CFE0EC}
 
-/* 页脚 */
-footer{position:relative;z-index:2;border-top:1px solid var(--line-soft);padding:46px 0 36px;margin-top:30px}
-.foot{display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap}
-.foot-brand{display:flex;gap:12px;align-items:center}
-.foot-brand img{width:36px;height:36px;border-radius:8px;background:#EAF1FB}
-.foot-brand b{font-family:var(--font-disp);font-size:15px;display:block}
-.foot-brand small{font-size:11.5px;color:var(--faint)}
-.foot-links{display:flex;gap:8px 22px;flex-wrap:wrap;font-size:13px;color:var(--dim);justify-content:flex-end}
-.foot-links a:hover{color:var(--blue-hi)}
-.foot-series{margin-top:26px;padding-top:22px;border-top:1px solid var(--line-soft)}
-.series-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
-.series-head>span{font-family:var(--font-disp);font-size:11px;font-weight:700;letter-spacing:.18em;color:var(--faint)}
-.series-head a{font-size:12px;color:var(--dim);transition:color .2s}
-.series-head a:hover{color:var(--blue-hi)}
-.series-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:10px}
-.series-card{display:flex;align-items:center;gap:11px;min-width:0;padding:12px 13px;border-radius:13px;border:1px solid var(--line);background:rgba(214,228,246,.028);transition:border-color .2s,background .2s,transform .2s}
-.series-card:hover{border-color:rgba(157,187,240,.3);background:rgba(111,147,205,.09);transform:translateY(-1px)}
-.series-card img{width:32px;height:32px;border-radius:9px;flex:none;object-fit:cover;background:#EAF1FB}
-.series-card .series-text{min-width:0;display:flex;flex-direction:column;gap:2px}
-.series-card b{font-size:12.5px;font-weight:600;color:var(--ink);display:flex;align-items:center;gap:6px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.series-card small{font-size:11px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.series-card.current{border-color:rgba(157,187,240,.36);background:rgba(111,147,205,.11)}
-.series-card em{font-style:normal;font-family:var(--font-body);font-size:9.5px;font-weight:500;color:var(--blue-hi);border:1px solid rgba(157,187,240,.3);border-radius:999px;padding:0 5px;line-height:1.5;flex:none}
-.series-card.more{border-style:dashed;color:var(--dim)}
-.series-card.more:hover{border-color:rgba(157,187,240,.3)}
-.series-more-ico{width:32px;height:32px;border-radius:9px;border:1px dashed var(--line);display:grid;place-items:center;font-family:var(--font-disp);font-size:16px;color:var(--dim);flex:none}
-.series-card.more b{color:var(--dim);font-weight:500}
-.foot-bottom{width:100%;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;font-size:11.5px;color:var(--faint);padding-top:22px;border-top:1px solid var(--line-soft);margin-top:22px}
-
-/* 入场动画：默认可见 */
-.reveal.in{animation:riseIn .7s ease both}
-@keyframes riseIn{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
-
 /* ============ 响应式 ============ */
 @media (max-width:1000px){
   .features{grid-template-columns:repeat(2,1fr)}
@@ -444,10 +382,6 @@ footer{position:relative;z-index:2;border-top:1px solid var(--line-soft);padding
   .junk-cards{grid-template-columns:repeat(2,1fr)}
 }
 @media (max-width:760px){
-  .nav-links{display:none}
-  .nav-burger{display:flex}
-  .nav-links.open{display:flex;position:absolute;top:66px;left:14px;right:14px;flex-direction:column;align-items:stretch;gap:4px;padding:12px;border-radius:16px;background:rgba(7,12,20,.97);border:1px solid var(--line);box-shadow:0 24px 60px rgba(0,0,0,.7)}
-  .nav-links.open .nav-dl{margin:6px 0 0;text-align:center}
   .hero{padding:100px 0 16px}
   .section{padding:64px 0}
   .features,.comps,.safety,.look-grid{grid-template-columns:1fr}
@@ -469,6 +403,120 @@ footer{position:relative;z-index:2;border-top:1px solid var(--line-soft);padding
   .download{padding:30px 22px}
   .look-band{padding:24px 20px}
 }
+/* wildcode:shared-css:start（由 产品官网\_shared\sync_sites.py 同步，不要手改） */
+/* ============ WildCode 官网共用样式：极光背景 / 导航 / 页脚 ============
+   唯一真源：产品官网\_shared\wildcode-site-shared.css
+   各站通过 产品官网\_shared\sync_sites.py 注入，不要单独改单页里的副本。
+   产品配色通过 :root 里的 --wc-* 变量接入。 */
+
+/* ---------- 动态极光背景 ---------- */
+body::before{
+  content:"";position:fixed;inset:-18%;z-index:0;pointer-events:none;
+  background:
+    radial-gradient(42% 46% at 18% 22%,rgba(45,212,191,.2),transparent 62%),
+    radial-gradient(42% 46% at 82% 16%,rgba(111,147,205,.24),transparent 62%),
+    radial-gradient(36% 42% at 72% 84%,rgba(139,124,255,.15),transparent 62%),
+    radial-gradient(32% 38% at 22% 86%,rgba(232,197,107,.08),transparent 60%);
+  background-size:135% 135%;
+  animation:wildAurora 32s ease-in-out infinite alternate;
+  will-change:transform;
+}
+body::after{
+  content:"";position:fixed;inset:0;z-index:0;pointer-events:none;
+  background:
+    linear-gradient(rgba(214,228,246,.022) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(214,228,246,.022) 1px,transparent 1px);
+  background-size:56px 56px;
+  mask-image:linear-gradient(#000 0%,#000 52%,transparent 100%);
+  -webkit-mask-image:linear-gradient(#000 0%,#000 52%,transparent 100%);
+}
+@keyframes wildAurora{
+  0%{transform:translate3d(-3%,-2%,0) rotate(0deg) scale(1)}
+  50%{transform:translate3d(3%,2%,0) rotate(3deg) scale(1.06)}
+  100%{transform:translate3d(-1%,3%,0) rotate(-2deg) scale(1.03)}
+}
+a{color:inherit;text-decoration:none}
+button{font-family:inherit;border:none;background:none;color:inherit;cursor:pointer}
+img{display:block;max-width:100%}
+:focus-visible{outline:2px solid var(--wc-accent-hi);outline-offset:3px;border-radius:4px}
+::selection{background:var(--wc-accent);color:var(--wc-accent-ink)}
+.wrap{position:relative;z-index:2;max-width:var(--maxw);margin:0 auto;padding:0 28px}
+code{
+  font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:.86em;
+  padding:1px 5px;border-radius:5px;background:rgba(214,228,246,.08);color:var(--wc-accent-hi);
+}
+
+/* ---------- 导航 ---------- */
+.nav{position:fixed;top:0;left:0;right:0;z-index:50;transition:background .3s,border-color .3s,backdrop-filter .3s;border-bottom:1px solid transparent}
+.nav.scrolled{background:var(--wc-nav-scrolled);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-bottom-color:var(--line-soft)}
+.nav-inner{max-width:var(--maxw);margin:0 auto;padding:0 28px;height:66px;display:flex;align-items:center;gap:24px}
+.brand{display:flex;align-items:center;gap:10px;font-family:var(--font-disp);font-weight:700;font-size:16px;letter-spacing:.02em;white-space:nowrap}
+.brand img{width:31px;height:31px;border-radius:8px;box-shadow:0 4px 16px rgba(var(--wc-glow-rgb),.32)}
+.brand small{font-family:var(--font-body);font-weight:400;font-size:10.5px;color:var(--dim);letter-spacing:.12em;margin-left:2px}
+.nav-links{display:flex;align-items:center;gap:4px;margin-left:auto}
+.nav-links a{padding:7px 12px;border-radius:8px;font-size:14px;color:var(--dim);transition:color .2s,background .2s}
+.nav-links a:hover{color:var(--ink);background:rgba(214,228,246,.06)}
+.nav-links a.nav-gh{display:inline-flex;align-items:center;gap:6px}
+.nav-links a.nav-dl{
+  margin-left:8px;padding:8px 16px;border-radius:10px;font-size:14px;font-weight:500;
+  background:linear-gradient(135deg,var(--wc-dl-from),var(--wc-dl-to));color:var(--wc-accent-ink);
+  box-shadow:0 6px 22px rgba(var(--wc-glow-rgb),.34);
+  transition:transform .2s,box-shadow .2s;
+}
+.nav-links a.nav-dl:hover{
+  transform:translateY(-1px);box-shadow:0 10px 28px rgba(var(--wc-glow-rgb),.46);
+  background:linear-gradient(135deg,var(--wc-dl-from),var(--wc-dl-to));color:var(--wc-accent-ink);
+}
+.nav-burger{display:none;width:38px;height:38px;border-radius:9px;border:1px solid var(--line);margin-left:auto;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+.nav-burger span{width:16px;height:1.5px;background:var(--ink);border-radius:2px}
+
+/* ---------- 页脚 ---------- */
+footer{position:relative;z-index:2;border-top:1px solid var(--line-soft);padding:42px 0 34px;margin-top:20px}
+.foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:18px}
+.foot-brand{display:flex;align-items:center;gap:12px}
+.foot-brand img{width:38px;height:38px;border-radius:10px}
+.foot-brand b{display:block;font-size:14.5px;font-weight:600}
+.foot-brand small{display:block;font-size:11.5px;color:var(--faint);margin-top:2px}
+.foot-links{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;max-width:580px;justify-content:flex-end}
+.foot-links a{font-size:12.5px;color:var(--dim);transition:color .2s}
+.foot-links a:hover{color:var(--ink)}
+.foot-series{margin-top:26px;padding-top:22px;border-top:1px solid var(--line-soft)}
+.series-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.series-head>span{font-family:var(--font-disp);font-size:11px;font-weight:700;letter-spacing:.18em;color:var(--faint)}
+.series-head a{font-size:12px;color:var(--dim);transition:color .2s}
+.series-head a:hover{color:var(--wc-accent-hi)}
+.series-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:10px}
+.series-card{display:flex;align-items:center;gap:11px;min-width:0;padding:12px 13px;border-radius:13px;border:1px solid var(--line);background:rgba(214,228,246,.028);transition:border-color .2s,background .2s,transform .2s}
+.series-card:hover{border-color:rgba(var(--wc-accent-line-rgb),.3);background:rgba(var(--wc-accent-rgb),.09);transform:translateY(-1px)}
+.series-card img{width:32px;height:32px;border-radius:9px;flex:none;object-fit:cover}
+.series-card .series-text{min-width:0;display:flex;flex-direction:column;gap:2px}
+.series-card b{font-size:12.5px;font-weight:600;color:var(--ink);display:flex;align-items:center;gap:6px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.series-card small{font-size:11px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.series-card.current{border-color:rgba(var(--wc-accent-line-rgb),.36);background:rgba(var(--wc-accent-rgb),.11)}
+.series-card em{font-style:normal;font-family:var(--font-body);font-size:9.5px;font-weight:500;color:var(--wc-accent-hi);border:1px solid rgba(var(--wc-accent-line-rgb),.3);border-radius:999px;padding:0 5px;line-height:1.5;flex:none}
+.series-card.more{border-style:dashed;color:var(--dim)}
+.series-card.more:hover{border-color:rgba(var(--wc-accent-line-rgb),.3)}
+.series-more-ico{width:32px;height:32px;border-radius:9px;border:1px dashed var(--line);display:grid;place-items:center;font-family:var(--font-disp);font-size:16px;color:var(--dim);flex:none}
+.series-card.more b{color:var(--dim);font-weight:500}
+.foot-bottom{width:100%;display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;border-top:1px solid var(--line-soft);padding-top:18px;margin-top:22px;font-size:11.5px;color:var(--faint)}
+
+/* ---------- 共用响应式：移动端导航与页脚 ---------- */
+@media (max-width:900px){
+  .nav-links{
+    position:fixed;top:66px;left:14px;right:14px;margin-left:0;flex-direction:column;align-items:stretch;gap:4px;
+    padding:12px;border-radius:14px;border:1px solid var(--line);background:var(--wc-nav-menu);
+    backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:0 24px 60px rgba(0,0,0,.65);
+    display:none;
+  }
+  .nav-links.open{display:flex}
+  .nav-links a{padding:9px 12px}
+  .nav-links a.nav-dl{margin-left:0;margin-top:4px;text-align:center}
+  .nav-burger{display:flex}
+  .nav-inner{padding:0 18px}
+  .foot-links{justify-content:flex-start;max-width:none}
+}
+/* wildcode:shared-css:end */
+
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}
   html{scroll-behavior:auto}
@@ -1039,13 +1087,13 @@ footer{position:relative;z-index:2;border-top:1px solid var(--line-soft);padding
           <img src="https://wildcode-img.oss-cn-chengdu.aliyuncs.com/wallpaper/icon-wallpaper.png?v=2" alt="">
           <span class="series-text"><b>WildCode Wallpaper</b><small>桌面壁纸与主题工具</small></span>
         </a>
-        <a class="series-card" href="https://organizer.wildcode.cn" target="_blank" rel="noopener">
-          <img src="https://wildcode-img.oss-cn-chengdu.aliyuncs.com/organizer/icon-organizer.png?v=2" alt="">
-          <span class="series-text"><b>WildCode 桌面整理</b><small>把桌面图标收进半透明分区</small></span>
-        </a>
         <a class="series-card current" href="https://toolbox.wildcode.cn" aria-current="page">
           <img src="https://wildcode-img.oss-cn-chengdu.aliyuncs.com/toolbox/icon-toolbox.png?v=2" alt="">
           <span class="series-text"><b>WildCode 工具箱 <em>当前页</em></b><small>桌面小工具集合</small></span>
+        </a>
+        <a class="series-card" href="https://organizer.wildcode.cn" target="_blank" rel="noopener">
+          <img src="https://wildcode-img.oss-cn-chengdu.aliyuncs.com/organizer/icon-organizer.png?v=2" alt="">
+          <span class="series-text"><b>WildCode 桌面整理</b><small>把桌面图标收进半透明分区</small></span>
         </a>
         <a class="series-card" href="https://leadradar.wildcode.cn" target="_blank" rel="noopener">
           <img src="https://wildcode-img.oss-cn-chengdu.aliyuncs.com/leadradar/icon-leadradar.png?v=1" alt="">
@@ -1055,6 +1103,7 @@ footer{position:relative;z-index:2;border-top:1px solid var(--line-soft);padding
           <span class="series-more-ico" aria-hidden="true">+</span>
           <span class="series-text"><b>更多 WildCode 作品</b><small>都收在 wildcode.cn</small></span>
         </a>
+      
       </div>
     </div>
 
@@ -1065,20 +1114,42 @@ footer{position:relative;z-index:2;border-top:1px solid var(--line-soft);padding
   </div>
 </footer>
 
+<!-- wildcode:shared-js:start（由 产品官网\_shared\sync_sites.py 同步，不要手改） -->
+<script>
+/* WildCode 官网共用导航脚本：滚动吸顶状态 + 移动菜单开合
+   唯一真源：产品官网\_shared\wildcode-site-shared.js，不要单页手改。 */
+(function () {
+  'use strict';
+  var nav = document.getElementById('nav');
+  if (nav) {
+    var onScroll = function () { nav.classList.toggle('scrolled', window.scrollY > 24); };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+  }
+  var burger = document.getElementById('navBurger');
+  var links = document.getElementById('navLinks');
+  if (burger && links) {
+    var close = function () {
+      links.classList.remove('open');
+      burger.setAttribute('aria-expanded', 'false');
+    };
+    burger.addEventListener('click', function () {
+      var open = links.classList.toggle('open');
+      burger.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+    links.addEventListener('click', function (e) {
+      if (e.target && e.target.closest && e.target.closest('a')) close();
+    });
+  }
+})();
+</script>
+<!-- wildcode:shared-js:end -->
+
 <script>
 (function(){
   'use strict';
   var $ = function(s, el){ return (el || document).querySelector(s); };
   var $$ = function(s, el){ return Array.prototype.slice.call((el || document).querySelectorAll(s)); };
-
-  /* ---------- 导航 ---------- */
-  var nav = $('#nav');
-  var onScroll = function(){ nav.classList.toggle('scrolled', window.scrollY > 24); };
-  window.addEventListener('scroll', onScroll, {passive:true});
-  onScroll();
-  var burger = $('#navBurger'), navLinks = $('#navLinks');
-  burger.addEventListener('click', function(){ navLinks.classList.toggle('open'); });
-  navLinks.addEventListener('click', function(e){ if (e.target.tagName === 'A') navLinks.classList.remove('open'); });
 
   /* ---------- 应用演示：Toast ---------- */
   var app = $('.app');
