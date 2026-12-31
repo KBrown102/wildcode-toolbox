@@ -289,23 +289,13 @@ def main():
               retry_seen and retry_seen[-1] == os.path.getsize(installer) and len(retry_seen) > 2,
               retry_seen[-1:])
 
-        # 国内 OSS 镜像优先；非 GitHub 地址不套镜像；镜像能下时直接从镜像完成
+        # 下载候选只有 GitHub Release 原地址，不再套 OSS 镜像
         gh_asset = dict(
             asset,
-            url="https://github.com/KBrown102/wildcode-toolbox/releases/download/v3.16.0.1/" + asset["name"])
+            url="https://github.com/KBrown102/wildcode-toolbox/releases/download/v3.17.0.0/" + asset["name"])
         urls = updater.download_urls(gh_asset)
-        check("GitHub 资产先走 OSS 镜像",
-              len(urls) == 2 and "aliyuncs.com" in urls[0] and urls[1] == gh_asset["url"], urls)
-        check("非 GitHub 地址不套镜像", updater.download_urls(asset) == [asset["url"]])
-        old_mirror = updater.DOWNLOAD_MIRROR
-        updater.DOWNLOAD_MIRROR = base + "/download/%s"
-        try:
-            mirror_dir = os.path.join(work, "mirror")
-            ok_mirror, path_mirror, err_mirror = updater.download(gh_asset, dest_dir=mirror_dir)
-            check("镜像可用时直接走镜像下载",
-                  ok_mirror and updater.sha256_file(path_mirror) == digest.split(":")[1], err_mirror)
-        finally:
-            updater.DOWNLOAD_MIRROR = old_mirror
+        check("GitHub 资产直接使用 Release 原地址", urls == [gh_asset["url"]], urls)
+        check("非 GitHub 地址同样只保留原地址", updater.download_urls(asset) == [asset["url"]])
 
         # 5. 自动检查节奏
         updater.save_state(auto=False, last_check=0, skipped="")
